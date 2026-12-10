@@ -13,9 +13,9 @@ are already provided by Lua or CET and exist
 only for documentation and coding convenience.
 
 Filename: api.lua
-Version: 2025-12-14, 14:33 UTC+01:00 (MEZ)
+Version: 2026-12-10, 08:14 UTC+01:00 (MEZ)
 
-Copyright (c) 2025, Si13n7 Developments(tm)
+Copyright (c) 2026, Roy Bock aka koryboc
 All rights reserved.
 ______________________________________________
 --]]
@@ -24,15 +24,12 @@ ______________________________________________
 ---Enumerates the available types of Toast notifications for ImGui popups.
 ---@class ImGui.ToastType
 ---@field Success integer # A success notification, typically displayed in green.
----@field Warning integer # A warning notification, typically displayed in yellow or orange.
 ---@field Error integer # An error notification, typically displayed in red.
 ---@field Info integer # An informational notification, typically displayed in blue.
 ImGui.ToastType = ImGui.ToastType
 
 ---Creates a Toast notification instance.
 ---@class ImGui.Toast
----@field type integer # The Toast type, typically a value from `ImGui.ToastType`.
----@field message string # The main text content of the Toast.
 ---@field new fun(type: ImGui.ToastType, message: string): ImGui.Toast # Creates a new Toast with the specified type and message.
 ImGui.Toast = ImGui.Toast
 
@@ -60,7 +57,6 @@ ImGui.Toast = ImGui.Toast
 ---@field GetCursorPos fun(): number, number # Returns the current cursor position (X, Y) within the window. Can be used to manually position elements.
 ---@field SetCursorPos fun(x: number, y: number) # Sets the cursor position within the window. Useful for manual placement of UI elements.
 ---@field SetCursorPosX fun(x: number) # Sets the X-position of the cursor within the window. Useful for manual horizontal positioning of UI elements.
----@field SetCursorPosY fun(y: number) # Sets the Y-position of the cursor within the window. Use to manually position elements vertically.
 ---@field GetFontSize fun(): number # Returns the height in pixels of the currently used font. Useful for vertical alignment calculations.
 ---@field PushStyleColor fun(idx: integer, color: integer) # Pushes a new color style override for the current ImGui context.
 ---@field PushStyleVar fun(idx: integer, value: number) # Pushes a single style variable override for the current ImGui context. `idx` is the ImGuiStyleVar enum value (e.g., WindowBorderSize, WindowPadding, ItemSpacing), and `value` is the number to set. Must be paired with `PopStyleVar()` to restore the previous style.
@@ -71,7 +67,6 @@ ImGui = ImGui
 ---Flags used to configure ImGui window behavior and appearance.
 ---@class ImGuiWindowFlags
 ---@field NoTitleBar integer # Disables the window title bar.
----@field NoResize integer # Disables window resizing.
 ---@field NoMove integer # Disables window moving.
 ---@field NoCollapse integer # Disables the ability to collapse the window.
 ---@field AlwaysAutoResize integer # Automatically resizes the window to fit its content each frame.
@@ -94,7 +89,6 @@ ImGuiTableFlags = ImGuiTableFlags
 ---Flags to customize individual columns within a table.
 ---@class ImGuiTableColumnFlags
 ---@field WidthStretch integer # Makes the column stretch to fill available space.
----@field WidthFixed integer # Makes the column have a fixed width.
 ImGuiTableColumnFlags = ImGuiTableColumnFlags
 
 ---UI color indices used for styling via `ImGui.PushStyleColor()`.
@@ -118,21 +112,24 @@ bit32 = bit32
 
 ---Represents a camera component that controls the player's viewing parameters.
 ---@class CameraComponent
----@field GetFOV fun(self: CameraComponent): number # Returns the current internal field of view (FOV) value used by the camera.
----@field GetDisplayFOV fun(self: CameraComponent): number # Returns the display-adjusted field of view (FOV) value shown to the player. Requires `FovControl` to be available.
----@field IsPendingSchedulerActive fun(): boolean # Returns true if a pending FOV adjustment task is currently running in the background.
 
 ---Represents the player character in the game, providing functions to interact with the player instance.
 ---@class Player
----@field FindComponentByType fun(self: Player, typeName: string): table # Finds and returns a component of the specified type attached to the player, or nil if not found.
 ---@field FindVehicleCameraManager fun(self: Player): VehicleCameraManager? # Returns the vehicle camera manager instance if the player is in a vehicle, otherwise nil.
----@field GetFPPCameraComponent fun(self: Player): CameraComponent? # Returns the first-person camera component, or nil if unavailable.
----@field GetTPPCameraComponent fun(self: Player): CameraComponent? # Returns the third-person camera component, or nil if unavailable. Requires `FovControl` and `Codeware` to be available.
 ---@field SetWarningMessage fun(self: Player, message: string, duration: number) # Displays a blue relic-style warning message on the player's screen for a specified duration.
+
+---Represents a single settings variable within the game's SettingsSystem.
+---@class ConfigVar
+---@field GetValue fun(self: ConfigVar): any # Returns the current value of the variable.
+
+---Provides access to game settings and configuration variables.
+---@class SettingsSystem
+---@field GetVar fun(self: SettingsSystem, group: string, option: string): ConfigVar # Retrieves a variable object if it exists.
 
 ---Provides various global game functions, such as getting the player, mounted vehicles, and converting names to strings.
 ---@class Game
 ---@field GetPlayer fun(): Player # Retrieves the current player instance if available.
+---@field GetSettingsSystem fun(): SettingsSystem # Provides access to the global settings system used to query and modify game options.
 ---@field ShowMessage fun(message: string, duration: number) # Displays a red warning message on the player's screen for a specified duration.
 Game = Game
 
@@ -162,15 +159,29 @@ registerInput = registerInput
 ---@field rows fun(self: db, sql: string): fun(): table # Executes a SELECT statement and returns an iterator. Each yielded row is an array (table) of column values.
 db = db
 
+---Per-mod handle with a fixed owner ID, created by `FovControl.Init(id)`.
+---@class FovControlOwner
+---@field HoldsLock fun(self: FovControlOwner): boolean # Returns true if this owner currently holds the lock.
+---@field Lock fun(self: FovControlOwner): boolean # Adds this handle's ID as a lock owner. While locked, the game cannot change the FOV of the player's FPP and vehicle TPP cameras, which share one locked value.
+---@field Unlock fun(self: FovControlOwner): boolean # Removes this handle's ID as a lock owner. The lock is released once no owner is left.
+---@field ToggleLock fun(self: FovControlOwner): boolean # Adds or removes this handle's ID as a lock owner. Returns true if the change was applied.
+---@field FPP fun(self: FovControlOwner): FovControlCamera # Returns the player's FPP camera bound to this handle's ID. The component is looked up on every call.
+---@field TPP fun(self: FovControlOwner): FovControlCamera # Returns the vehicle TPP camera bound to this handle's ID. Only found with Codeware.
+
+---Camera bound to an owner ID, created by `FovControlOwner:FPP()`, `TPP()` or `Camera()`. Getters return -1 and other methods false without a camera.
+---@class FovControlCamera
+---@field GetComponent fun(self: FovControlCamera): CameraComponent? # Returns the camera component, or nil if there is none right now.
+---@field GetFOV fun(self: FovControlCamera): number # Returns the internal FOV.
+---@field GetDisplayFOV fun(self: FovControlCamera): number # Returns the display FOV.
+---@field ForceDisplayFOV fun(self: FovControlCamera, displayFov: number): boolean # Applies a display FOV immediately, also while locked and inside scenes. While locked, the new value is held for FPP and vehicle TPP alike. Returns false if another owner or several owners hold the lock.
+---@field GetLockedFOV fun(self: FovControlCamera): number # Returns the internal FOV the lock holds, the same for FPP and vehicle TPP, or -1 while unlocked.
+---@field GetLockedDisplayFOV fun(self: FovControlCamera): number # Returns the display FOV the lock holds, the same for FPP and vehicle TPP, or -1 while unlocked.
+---@field GetRequestedDisplayFOV fun(self: FovControlCamera): number # Returns the display FOV that the game or another mod last tried to set while locked, or -1.
+
 ---Provides native functions for controlling and converting the in-game field of view (FOV).
 ---@class FovControl # RED4ext plugin.
----@field IsPatchingAllowed fun(): boolean # Returns true if memory patching operations (Lock/Unlock/Toggle) are currently allowed.
----@field PreventPatching fun(): boolean # Disables all future FOV patching operations until re-enabled with `ReleasePatching()`.
----@field ReleasePatching fun(): boolean # Re-enables FOV patching operations after they were disabled.
----@field IsLocked fun(): boolean # Returns true if the FOV is currently locked in memory.
----@field Lock fun(): boolean # Applies the patch that locks the FOV, preventing the game from adjusting it dynamically.
----@field Unlock fun(): boolean # Removes the patch and restores normal FOV behavior.
----@field ToggleLock fun(): boolean # Switches between locked and unlocked states.
----@field ConvertFormat fun(fov: number, isSettingsFormat: boolean): number # Converts a FOV value between internal and display (settings) formats. When `isSettingsFormat` is true, converts from internal to display; otherwise, converts from display to internal.
----@field Version fun(): string # Returns the current version string of the installed FovControl plugin.
+---@field IsPatchingAllowed fun(): boolean # Returns true if the FOV lock hook is installed and the lock gate is open, so the lock state can be changed.
+---@field IsLocked fun(): boolean # Returns true if at least one owner holds the FOV lock.
+---@field Init fun(id: string): FovControlOwner # Creates a per-mod handle whose lock calls and camera objects pass `id` to every call by themselves. Recommended way to use an owner ID.
+---@field Version fun(): string # Returns the version string of the installed FovControl plugin.
 FovControl = FovControl

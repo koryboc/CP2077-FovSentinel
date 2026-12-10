@@ -13,17 +13,19 @@ See your real in-game FOV (field of view) and lock it when the game tries to cha
 
 ## Padlock HUD
 
+The HUD always shows the FOV of the camera you are looking through, on foot or in a vehicle.
+
 **Padlock closed (locked)**
-- **Cyan** number = locked FOV (held by the mod).
-- **Yellow** number (if shown) = the FOV the game tried to apply (blocked).
+- **Cyan** number = the FOV you see, held by the lock.
+- **Yellow** number (if shown) = the FOV the game or another mod last tried to set, blocked by the lock.
 
 **Padlock open (unlocked)**
-- **Cyan** number = current FOV (updates with the game).
+- **Cyan** number = the FOV you see, updating with the game.
 
 ## Usage
 
 - View the live engine FOV.
-- Lock the FOV to stop unwanted changes.
+- Lock the FOV to stop unwanted changes. Locking sets the FOV from your Graphics settings and holds it on foot and in vehicles alike.
 - Unlock anytime to let the game decide the FOV again.
 
 ### CET Bindings
@@ -43,7 +45,7 @@ The game changes FOV dynamically, and it does it a lot. With this mod you can se
 
 - [Cyber Engine Tweaks](https://github.com/maximegmd/CyberEngineTweaks) as the frontend.
 - [FOV Control](https://github.com/Si13n7/CP2077-FovControl) with all dependencies.
-- [Codeware](https://github.com/psiberx/cp2077-codeware) is optional. It displays the precise FOV used by the third-person camera. FOV locking works without it.
+- [Codeware](https://github.com/psiberx/cp2077-codeware) is optional. It is needed to show the vehicle camera's own FOV while unlocked. The lock covers both cameras without it.
 
 ## Installation
 
@@ -63,14 +65,14 @@ When reporting issues, please provide:
 - Game version and mod version.
 - The following log files:
   ```
-  <GameDir>\red4ext\logs\FovControl.log
+  <GameDir>\red4ext\logs\fovcontrol-*.log
   <GameDir>\bin\x64\plugins\cyber_engine_tweaks\mods\FovSentinel\FovSentinel.log
   ```
 
 ## Notes
 
 - If another tool also forces FOV, the one that locks first will take precedence. Disable or unlock the other tool if you need to switch.
-- Codeware is optional. It displays the precise FOV used by the third-person camera. FOV locking remains fully functional without it.
+- Codeware is optional. Without it, the HUD shows the on-foot FOV while you drive unlocked. The lock itself works the same.
 
 ## Tagline
 

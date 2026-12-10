@@ -10,9 +10,9 @@ Allows you to lock the game's field of view
 in-game events or camera scripts.
 
 Filename: init.lua
-Version: 2025-12-14, 14:58 UTC+01:00 (MEZ)
+Version: 2026-12-10, 08:14 UTC+01:00 (MEZ)
 
-Copyright (c) 2025, Si13n7 Developments(tm)
+Copyright (c) 2026, Roy Bock aka koryboc
 All rights reserved.
 ______________________________________________
 --]]
@@ -40,8 +40,17 @@ local mod = {
 	---Determines whether the mod is enabled.
 	isEnabled = false,
 
-	---Stores the last locked FOV value to detect external changes.
-	frozenFov = 0,
+	---Owner handle under which this mod takes the FOV lock, set in `onInit`.
+	---@type FovControlOwner?
+	owner = nil,
+
+	---First-person camera bound to `owner`, set in `onInit`.
+	---@type FovControlCamera?
+	fppCam = nil,
+
+	---Vehicle third-person camera bound to `owner`, set in `onInit`. Only resolves with Codeware.
+	---@type FovControlCamera?
+	tppCam = nil,
 
 	---Determines whether settings have been modified.
 	unsavedSettings = false
@@ -126,10 +135,6 @@ end
 ---@param ... any # Optional arguments to be formatted into the message.
 local function success(fmt, ...)
 	echo("Success", fmt, ...)
-
-	if gui.areToastsAllowed and ImGui.ToastType then
-		toast(ImGui.ToastType.Success, fmt, ...)
-	end
 end
 
 ---Displays an on-screen notification or relic-style warning message.
@@ -218,7 +223,6 @@ local function roundF(value, digits)
 	local result = (scaled >= 0) and floor(scaled + 0.5) or ceil(scaled - 0.5)
 	return result / factor
 end
-
 
 ---Initializes a table in the database.
 ---Creates the table if it does not exist.
@@ -366,90 +370,112 @@ local function isTPP()
 	return false
 end
 
----Returns the active camera component based on the specified perspective.
----@param tpp boolean? # Optional true to get the third-person camera component, false or nil for first-person.
----@return CameraComponent? # The corresponding camera component, or nil if unavailable.
-local function getCamComp(tpp)
+---Returns the camera whose FOV is currently on screen.
+---Falls back to the first-person camera when the vehicle camera cannot be resolved, e.g. without Codeware.
+---@return FovControlCamera? # The active camera, or nil if the mod is disabled.
+local function getCam()
 	if not mod.isEnabled then return nil end
 
-	local player = Game.GetPlayer()
-	if not player then return nil end
-
-	return tpp and player:GetTPPCameraComponent() or player:GetFPPCameraComponent()
+	local tpp = mod.tppCam
+	if tpp and isTPP() and tpp:GetComponent() then
+		return tpp
+	end
+	return mod.fppCam
 end
 
----Retrieves the current field of view (FOV) value from a given or active camera component.
----@param comp (CameraComponent|boolean)? # Optional; a camera component instance or `true`/`false` to explicitly select third-person or first-person view. If omitted, the active camera is used automatically.
+---Retrieves the field of view (FOV) that is currently on screen for the active camera.
+---While locked, this is the value the lock holds, otherwise the camera's own value.
 ---@param settingsFormat boolean? # When true, returns the display FOV value (shown in settings). When false or nil, returns the internal FOV.
 ---@param digits number? # Optional number of decimal places to round to. If omitted, returns the raw value.
 ---@return number # The current FOV value, rounded if requested, or 0 if unavailable.
-local function getFOV(comp, settingsFormat, digits)
-	if not mod.isEnabled then return 0 end
+local function getShownFOV(settingsFormat, digits)
+	local cam = getCam()
+	if not cam then return 0 end
 
-	comp = comp == nil and getCamComp() or type(comp) == "boolean" and getCamComp(comp) or comp
-	if not comp then return 0 end ---@cast comp CameraComponent
-
-	local fov = settingsFormat and comp:GetDisplayFOV() or comp:GetFOV()
-	if fov == 0 then return 0 end
+	local fov
+	if isFovLocked() then
+		fov = settingsFormat and cam:GetLockedDisplayFOV() or cam:GetLockedFOV()
+	else
+		fov = settingsFormat and cam:GetDisplayFOV() or cam:GetFOV()
+	end
+	if type(fov) ~= "number" or fov <= 0 then return 0 end
 
 	return type(digits) == "number" and roundF(fov, digits) or fov
 end
 
----Returns the most recently locked (frozen) field of view (FOV) value.
----@param settingsFormat boolean? # Optional true to return the converted (display) FOV value instead of the internal one.
----@param digits integer? # Optional number of decimal digits for rounding when in display format. Defaults to 3.
----@return number # The frozen FOV value, converted and rounded if requested, or 0 if the mod is disabled or unset.
-local function getFrozenFOV(settingsFormat, digits)
-	if not mod.isEnabled then return 0 end
+---Retrieves the display FOV that the game or another mod last tried to set while the lock blocked it.
+---@param digits number? # Optional number of decimal places to round to. If omitted, returns the raw value.
+---@return number # The requested display FOV, rounded if requested, or -1 if unlocked or nothing was requested.
+local function getRequestedFOV(digits)
+	local cam = getCam()
+	if not cam or not isFovLocked() then return -1 end
 
-	local fov = mod.frozenFov
-	if fov == 0 or not settingsFormat then return fov end
+	local fov = cam:GetRequestedDisplayFOV()
+	if type(fov) ~= "number" or fov < 0 then return -1 end
 
-	return roundF(FovControl.ConvertFormat(fov, false), digits or 3)
+	return type(digits) == "number" and roundF(fov, digits) or fov
 end
 
----Updates the stored frozen field of view (FOV) value based on the current lock mod.
----@return number # The updated frozen FOV value, or 0 if the mod is disabled or the FOV is not locked.
-local function updateFrozenFOV(force, comp)
-	if not mod.isEnabled then return 0 end
-	mod.frozenFov = (force or isFovLocked()) and getFOV(comp or isTPP()) or 0
-	return mod.frozenFov
+---Applies the FOV from the Graphics settings to the active camera, also while locked.
+---While locked, the value is held for the first-person and the vehicle camera alike.
+---@return boolean # True if the FOV was changed, false if it already matched or could not be applied.
+local function forceSettingsFOV()
+	local cam = getCam()
+	if not cam then return false end
+
+	local value = Game.GetSettingsSystem():GetVar("/graphics/basic", "FieldOfView"):GetValue()
+	if type(value) ~= "number" then return false end
+	value = roundF(value)
+
+	if abs(getShownFOV(true) - value) < 1e-4 then return false end
+
+	return cam:ForceDisplayFOV(value)
 end
 
----Locks the current field of view (FOV) if not already locked or disabled.
+---Locks the field of view (FOV) under this mod's owner ID and applies the FOV from the Graphics settings.
+---@return boolean # True if this mod holds the lock afterwards, false otherwise.
 local function lockFov()
-	if not mod.isEnabled or isFovLocked() or abs(getFOV() - 51) < 1e-4 then return end
+	if not mod.isEnabled then return false end
 
-	if not FovControl.Lock() then
+	local owner = mod.owner ---@cast owner FovControlOwner
+	if owner:HoldsLock() then return true end
+
+	if not owner:Lock() then
 		error(Text.LOG_LOCK_FAIL)
-		return
+		return false
 	end
 
-	updateFrozenFOV()
+	forceSettingsFOV()
+	return true
 end
 
----Unlocks the field of view (FOV) if currently locked and unchanged since it was frozen.
+---Releases this mod's lock on the field of view (FOV). Locks held by other mods stay active.
+---@return boolean # True if this mod no longer holds the lock, false otherwise.
 local function unlockFov()
-	if not mod.isEnabled or not isFovLocked() then return end
+	if not mod.isEnabled then return false end
 
-	if not FovControl.Unlock() then
+	local owner = mod.owner ---@cast owner FovControlOwner
+	if not owner:HoldsLock() then return true end
+
+	if not owner:Unlock() then
 		error(Text.LOG_UNLOCK_FAIL)
-		return
+		return false
 	end
 
-	updateFrozenFOV()
+	return true
 end
 
----Toggles the current field of view (FOV) lock state without any checks.
----@return boolean # True if the FOV is now locked, false if unlocked.
+---Toggles this mod's lock on the field of view (FOV) and applies the FOV from the Graphics settings when locking.
+---@return boolean # True if this mod holds the lock afterwards, false otherwise.
 local function toggleFovLock()
 	if not mod.isEnabled then return false end
 
-	if FovControl.ToggleLock() then
-		return updateFrozenFOV() ~= 0
+	local owner = mod.owner ---@cast owner FovControlOwner
+	if owner:ToggleLock() and owner:HoldsLock() then
+		forceSettingsFOV()
 	end
 
-	return isFovLocked()
+	return owner:HoldsLock()
 end
 
 ---Adds centered text with custom word wrapping.
@@ -497,11 +523,17 @@ registerForEvent("onInit", function()
 
 	loadSettings()
 
-	mod.isEnabled = FovControl and type(FovControl.Version) == "function" and FovControl.IsPatchingAllowed() or false
+	mod.isEnabled = FovControl and type(FovControl.Init) == "function" and FovControl.IsPatchingAllowed() or false
 	if not mod.isEnabled then
 		error(Text.LOG_MODULE_MISSING)
 		return
 	end
+
+	local owner = FovControl.Init("FovSentinel")
+	mod.owner = owner
+	mod.fppCam = owner:FPP()
+	mod.tppCam = owner:TPP()
+
 	success(Text.LOG_MODULE_INIT)
 end)
 
@@ -550,12 +582,6 @@ registerForEvent("onDraw", function()
 		return
 	end
 
-	local tpp = isTPP()
-	local comp = getCamComp(tpp)
-	if comp and comp:IsPendingSchedulerActive() then
-		updateFrozenFOV(true, comp)
-	end
-
 	local isLocked = isFovLocked()
 	if gui.isWidgetEnabled and (not gui.isWidgetPassive or isLocked) then
 		local flags = bor(
@@ -571,8 +597,8 @@ registerForEvent("onDraw", function()
 		ImGui.PushStyleColor(ImGuiCol.WindowBg, 0x00000000)
 		ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0)
 		if ImGui.Begin("##FakeWidget", flags) then
-			local frozenFov = getFrozenFOV(true, 0)
-			local currentFov = getFOV(isTPP(), true, 0)
+			local shownFov = getShownFOV(true, 0)
+			local requestedFov = getRequestedFOV(0)
 			local scale = ImGui.GetFontSize() / 18
 			local x, y = ImGui.GetCursorPos()
 
@@ -590,10 +616,10 @@ registerForEvent("onDraw", function()
 				ImGui.PopStyleColor()
 			end
 
-			drawText(isLocked and frozenFov or currentFov, 14, 0xabf2e649)
+			drawText(shownFov, 14, 0xabf2e649)
 
-			if isLocked and frozenFov ~= currentFov then
-				drawText(currentFov, 22, 0xab49e6f2)
+			if requestedFov >= 0 and requestedFov ~= shownFov then
+				drawText(requestedFov, 22, 0xab49e6f2)
 			end
 
 			ImGui.SetWindowFontScale(1.0 + gui.widgetSizeOffset / 100)
@@ -644,16 +670,16 @@ registerForEvent("onDraw", function()
 
 		addTableNextRow(Text.GUI_LBL_LOCK, isLocked and Text.ON or Text.OFF)
 
-		local frozen = getFrozenFOV(true)
-		if isLocked and frozen > 0 then
-			addTableNextRow(Text.GUI_LBL_FROZEN, frozen)
-		end
-
-		local raw = getFOV(comp, false, 3)
+		local raw = getShownFOV(false, 3)
 		if raw > 0 then
-			local fov = getFOV(comp, true, 3)
+			local fov = getShownFOV(true, 3)
 			addTableNextRow(Text.GUI_LBL_FOV, fov)
 			addTableNextRow(Text.GUI_LBL_RAW, raw)
+
+			local requested = getRequestedFOV(3)
+			if requested >= 0 and requested ~= fov then
+				addTableNextRow(Text.GUI_LBL_REQUESTED, requested)
+			end
 		end
 
 		ImGui.EndTable()
@@ -708,30 +734,30 @@ registerForEvent("onDraw", function()
 	ImGui.End()
 end)
 
----Restores all changes upon mod shutdown.
+---Releases this mod's lock upon mod shutdown.
 registerForEvent("onShutdown", function()
-	if not FovControl.IsLocked() then return end
-	FovControl.ReleasePatching()
-	FovControl.Unlock()
+	local owner = mod.owner
+	if not owner or not owner:HoldsLock() then return end
+	owner:Unlock()
 	alert(Text.MSG_UNLOCKED)
 end)
 
 ---Hotkey: Locks the current field of view (FOV) and shows a relic-style alert with the locked FOV value.
 local function hkLockOn()
-	lockFov()
-	alert(format(Text.MSG_LOCKED, getFrozenFOV(true, 0)), true)
+	if not lockFov() then return end
+	alert(format(Text.MSG_LOCKED, getShownFOV(true, 0)), true)
 end
 
 ---Hotkey: Unlocks the field of view (FOV) and shows a standard alert confirming unlock.
 local function hkLockOff()
-	unlockFov()
+	if not unlockFov() then return end
 	alert(Text.MSG_UNLOCKED)
 end
 
 ---Hotkey: Toggles the current FOV lock state and displays the result in an alert message.
 local function hkLockToggle()
 	local locked = toggleFovLock()
-	alert(locked and format(Text.MSG_LOCKED, getFrozenFOV(true, 0)) or Text.MSG_UNLOCKED, locked)
+	alert(locked and format(Text.MSG_LOCKED, getShownFOV(true, 0)) or Text.MSG_UNLOCKED, locked)
 end
 
 ---Hotkey: Toggles visibility of the main FOV Sentinel window.

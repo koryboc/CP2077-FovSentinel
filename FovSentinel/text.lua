@@ -10,9 +10,9 @@ Allows you to lock the game's field of view
 in-game events or camera scripts.
 
 Filename: text.lua
-Version: 2025-12-14, 14:58 UTC+01:00 (MEZ)
+Version: 2026-12-10, 08:14 UTC+01:00 (MEZ)
 
-Copyright (c) 2025, Si13n7 Developments(tm)
+Copyright (c) 2026, Roy Bock aka koryboc
 All rights reserved.
 ______________________________________________
 --]]
@@ -28,9 +28,9 @@ return {
 	--GUI: 🚀 Main Controls
 	GUI_INCOMP = "This mod may be incompatible with your system. Please make sure all dependencies are installed and up to date. If the issue persists, contact the mod author for support.",
 	GUI_LBL_LOCK = "Lock State",
-	GUI_LBL_FROZEN = "Frozen FOV",
 	GUI_LBL_FOV = "Display FOV",
 	GUI_LBL_RAW = "Internal FOV",
+	GUI_LBL_REQUESTED = "Requested FOV",
 	GUI_CHK_WINDOW = "Keep Window Visible",
 	GUI_CHK_WIDGET = "Show Lock State Widget",
 	GUI_CHK_WIDGET_WL = "Widget Only When Locked",
@@ -45,7 +45,7 @@ return {
 	HK_WIN_TOG = "Toggle Window Mode",
 
 	--MSG: 🚨 On-Screen Notifications
-	MSG_LOCKED = "The field of view has been locked to 100.",
+	MSG_LOCKED = "The field of view has been locked to %d.",
 	MSG_UNLOCKED = "The field of view has been unlocked.",
 
 	--LOG: ✅ Success
