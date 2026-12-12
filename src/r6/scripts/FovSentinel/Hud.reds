@@ -106,6 +106,11 @@ public class FovSentinelHud {
 		ArrayClear(this.m_values);
 	}
 
+	public func FadeIn() -> Void {
+		this.PlayFadeIn(this.m_widget, Cast<Float>(this.m_config.widgetOpacity) / 100.0);
+		this.PlayFadeIn(this.m_panel, Cast<Float>(this.m_config.panelOpacity) / 100.0);
+	}
+
 	public func SetVisible(widget: Bool, panel: Bool) -> Void {
 		if IsDefined(this.m_widget) {
 			this.m_widget.SetVisible(widget);
@@ -358,6 +363,20 @@ public class FovSentinelHud {
 				widget.SetAnchorPoint(Vector2(1.0, 0.0));
 				widget.SetMargin(inkMargin(0.0, y, x, 0.0));
 		}
+	}
+
+	private func PlayFadeIn(widget: ref<inkWidget>, opacity: Float) -> Void {
+		if !IsDefined(widget) {
+			return;
+		}
+		let alpha = new inkAnimTransparency();
+		alpha.SetStartTransparency(0.0);
+		alpha.SetEndTransparency(opacity);
+		alpha.SetDuration(0.8);
+		let anim = new inkAnimDef();
+		anim.AddInterpolator(alpha);
+		widget.SetOpacity(0.0);
+		widget.PlayAnimation(anim);
 	}
 
 	private func NewText(name: CName, size: Int32, scale: Float, color: HDRColor, parent: ref<inkCompoundWidget>) -> ref<inkText> {

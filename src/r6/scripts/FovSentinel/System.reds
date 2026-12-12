@@ -30,6 +30,9 @@ public class FovSentinelSystem extends ScriptableSystem {
 	private let m_config: ref<FovSentinelConfig>;
 	private let m_automationConfig: ref<FovSentinelConfig>;
 	private let m_hud: ref<FovSentinelHud>;
+	private let m_hudFadeIn: Bool;
+	private let m_hudWaitTicks: Int32;
+	private let m_minimapAttached: Bool;
 	private let m_tick: ref<FovSentinelTick>;
 	private let m_running: Bool;
 	private let m_scheduled: Bool;
@@ -113,6 +116,10 @@ public class FovSentinelSystem extends ScriptableSystem {
 		}
 
 		this.m_lastRequested = -1.0;
+		this.m_hudFadeIn = true;
+		if !this.m_minimapAttached {
+			this.m_hudWaitTicks = 50;
+		}
 		this.m_startupTicks = 10;
 		this.m_wasOnFoot = false;
 		this.m_wasInScene = false;
@@ -150,7 +157,16 @@ public class FovSentinelSystem extends ScriptableSystem {
 			this.m_photoModeListener = null;
 		}
 		this.m_running = false;
+		this.m_minimapAttached = false;
 		this.m_hud.Detach();
+	}
+
+	public func OnMinimapAttached() -> Void {
+		if this.m_minimapAttached {
+			return;
+		}
+		this.m_minimapAttached = true;
+		this.m_hudWaitTicks = 15;
 	}
 
 	protected cb func OnAction(action: ListenerAction, consumer: ListenerActionConsumer) -> Bool {
@@ -612,6 +628,11 @@ public class FovSentinelSystem extends ScriptableSystem {
 	}
 
 	private func UpdateHud() -> Void {
+		if this.m_hudWaitTicks > 0 {
+			this.m_hudWaitTicks -= 1;
+			this.m_hud.SetVisible(false, false);
+			return;
+		}
 		let state = new FovSentinelHudState();
 		state.locked = this.IsLocked();
 		state.foreign = state.locked && !this.m_owner.HoldsLock();
@@ -659,6 +680,10 @@ public class FovSentinelSystem extends ScriptableSystem {
 
 		if !this.m_hud.Attach(this.m_config) {
 			return;
+		}
+		if this.m_hudFadeIn {
+			this.m_hudFadeIn = false;
+			this.m_hud.FadeIn();
 		}
 
 		if blocked && this.m_config.widgetFlash {
@@ -729,4 +754,14 @@ private final func PlayerDetachedCallback(playerPuppet: ref<GameObject>) -> Void
 	}
 
 	wrappedMethod(playerPuppet);
+}
+
+@wrapMethod(MinimapContainerController)
+protected cb func OnPlayerAttach(playerGameObject: ref<GameObject>) -> Bool {
+	let result = wrappedMethod(playerGameObject);
+	let system = FovSentinelSystem.Get(playerGameObject.GetGame());
+	if IsDefined(system) {
+		system.OnMinimapAttached();
+	}
+	return result;
 }
