@@ -1,6 +1,6 @@
-# FOV Sentinel
+# FOV Sentinel (REDscript)
 
-See your real in-game FOV (field of view) and lock it when the game tries to change it. Keep your view consistent, stop unwanted zoom shifts, and play exactly the way you set it.
+See your real in-game FOV (field of view) and lock it when the game tries to change it. This is the REDscript edition of FOV Sentinel. It runs without Cyber Engine Tweaks and is configured in the game's Mod Settings menu.
 
 ---
 
@@ -8,55 +8,166 @@ See your real in-game FOV (field of view) and lock it when the game tries to cha
 
 - Frontend only: displays and controls FOV for the player.
 - Powered by [FOV Control](https://github.com/Si13n7/CP2077-FovControl): uses its engine-level conversion and lock/unlock functions.
-- No automation: it does not change cameras or anything else on its own.
+- Automations react to situations such as vehicles, scenes and mirrors; each one can be turned off, and a hotkey decision always holds until the situation changes.
 - Works game-wide; not limited to third-person or a specific camera.
 
-## Padlock HUD
+## HUD
 
 The HUD always shows the FOV of the camera you are looking through, on foot or in a vehicle.
 
-**Padlock closed (locked)**
-- **Cyan** number = the FOV you see, held by the lock.
-- **Yellow** number (if shown) = the FOV the game or another mod last tried to set, blocked by the lock.
+**Padlock widget**
+- **Padlock closed** = the FOV is locked. **Padlock open** = the game decides the FOV.
+- Separate colors for locked by this mod, locked by another mod only, and unlocked.
+- Number in the padlock = the FOV you see.
+- Second number below (if shown) = the FOV the game or another mod wants, held back by the lock: the lower of the last requested and the currently suppressed FOV. The padlock flashes whenever a new request is blocked.
+- Thirteen padlock styles, shown at Full HD, WQHD and UHD size:
 
-**Padlock open (unlocked)**
-- **Cyan** number = the FOV you see, updating with the game.
+![Padlock styles](docs/padlock_styles.png)
+
+**Info panel**
+- Lock state, lock owners, the current FOV, the requested FOV and the suppressed FOV (what the game would show without the lock), optionally each with its internal value, plus scene tier, workspot state and the weight of the FPP camera override that some scenes leave behind, all with three decimals. A requested FOV equal to the suppressed one is shown only once. Meant mainly for troubleshooting and development.
 
 ## Usage
 
-- View the live engine FOV.
 - Lock the FOV to stop unwanted changes. Locking sets the FOV from your Graphics settings and holds it on foot and in vehicles alike.
 - Unlock anytime to let the game decide the FOV again.
 
-### CET Bindings
+### Hotkeys
 
-1. Open the CET overlay.
-2. Open the **Bindings** tab.
-3. Find this mod’s actions and bind keyboard or controller buttons.
-4. Close CET overlay and test in-game. The padlock HUD shows the current state.
+| Action | Default |
+| --- | --- |
+| Toggle Lock State | F1 |
+| Force Lock | Page Up |
+| Force Unlock | Page Down |
+| Toggle Info Panel | End |
 
-Notes: keyboard and controller bindings are supported. If you run into conflicts, use a modifier such as Ctrl or Alt. In some contexts a short state change may be needed before a new FOV appears.
+Keys can be changed under **Settings > Mods > FOV Sentinel > Hotkeys**.
 
-## Background
+### Settings
 
-The game changes FOV dynamically, and it does it a lot. With this mod you can see those shifts live, which makes the scope of the problem obvious. How disruptive it feels depends on your preferred FOV in the Graphics settings. If you play at 80, you might barely notice, because the game often snaps back to 80 anyway. If you prefer 90 or higher, sudden drops to 80 can be jarring and break immersion. It feels like an extreme zoom you never asked for.
+Settings > Mods > FOV Sentinel:
+
+- **Widget**: show, padlock style (thirteen designs, Chamfer Solid Closed by default, see HUD), visibility (always, only locked, only unlocked, only while blocking), position (corners and center left/right), horizontal and vertical distance, size offset (-50 to 100 %), opacity, flash when blocking.
+- **Colors**: locked, unlocked, locked by another mod, requested FOV.
+- **Info Panel**: show, show internal FOV (off by default), position, horizontal and vertical distance, size offset, opacity.
+- **Hide HUD**: in photo mode, in scenes (both on by default), in vehicles, in vehicle third-person.
+- **Automation (Experimental)**: lock after loading (off, always, restore last state), lock on foot, set your settings FOV on foot without locking, lock in vehicle, lock in scenes with your settings FOV, clear the scene FOV when a scene ends (fixes scenes whose FOV the game keeps until the next load), unlock at mirrors, unlock while watching TV, unlock in vehicle third-person and lock again in first-person, exclusive lock control (highest priority over the FOV lock). Enabled by default: set FOV on foot, lock in vehicle, lock in scenes, clear scene FOV on exit, unlock at mirrors, unlock in vehicle third-person.
+- **Notifications**: on-screen alerts, error messages.
 
 ## Requirements
 
-- [Cyber Engine Tweaks](https://github.com/maximegmd/CyberEngineTweaks) as the frontend.
 - [FOV Control](https://github.com/Si13n7/CP2077-FovControl) with all dependencies.
-- [Codeware](https://github.com/psiberx/cp2077-codeware) is optional. It is needed to show the vehicle camera's own FOV while unlocked. The lock covers both cameras without it.
+- [Codeware](https://github.com/psiberx/cp2077-codeware)
+- [Mod Settings](https://github.com/jackhumbert/mod_settings)
+- [Input Loader](https://github.com/jackhumbert/cyberpunk2077-input-loader)
+- [ArchiveXL](https://github.com/psiberx/cp2077-archive-xl)
 
 ## Installation
 
 1. Install all requirements listed above.
-2. Extract the `FovSentinel` folder into your CET mods folder:
-
-```
-<GameDir>/bin/x64/plugins/cyber_engine_tweaks/mods/
-```
-
+2. Extract the `archive` and `r6` folders into your game directory.
 3. Launch the game.
+
+## Translations
+
+All texts live in [`localization/en-us.json`](localization/en-us.json). To translate:
+
+1. Copy `en-us.json` and name the copy after a game language, e.g. `de-de.json`.
+2. Translate the texts and keep the keys. Keep `{fov}` as it is, it is replaced by the FOV value.
+3. Build the archive as described in [Building](#building) and test it in game. Missing keys fall back to English, languages without a file show English.
+4. Send the file as a pull request or issue.
+
+Game languages: `ar-ar`, `cz-cz`, `de-de`, `en-us`, `es-es`, `es-mx`, `fr-fr`, `hu-hu`, `it-it`, `jp-jp`, `kr-kr`, `pl-pl`, `pt-br`, `ru-ru`, `th-th`, `tr-tr`, `ua-ua`, `zh-cn`, `zh-tw`.
+
+## Building
+
+The repository holds everything needed to rebuild the mod. Only the archive is generated; the scripts are used as they are.
+
+### Repository layout
+
+| Path | Content |
+| --- | --- |
+| `src/r6/scripts/FovSentinel/` | REDscript sources, installed as they are. |
+| `src/r6/input/FovSentinel.xml` | Input Loader hotkey definitions, installed as it is. |
+| `src/archive/pc/mod/FovSentinel.archive` | **Generated.** Padlock textures and texts. |
+| `src/archive/pc/mod/FovSentinel.archive.xl` | **Generated.** Registers the texts with ArchiveXL. |
+| `localization/*.json` | All texts, one file per language. |
+| `tools/build_archive.py` | Generates the archive, the `.xl` file and the overview image. |
+| `docs/padlock_styles.png` | **Generated.** Overview of the padlock styles used in this README. |
+
+### Prerequisites
+
+1. **Python 3.10 or newer.** Check with `python3 --version` (Windows: `py --version`).
+2. **Pillow 10.1 or newer**, the Python imaging library:
+   ```
+   python3 -m pip install --upgrade pillow
+   ```
+   On Linux the distribution package works as well (for example `python-pillow` on Arch, `python3-pil` on Debian and Ubuntu). Check with `python3 -c "import PIL; print(PIL.__version__)"`.
+3. **WolvenKit console**, the command line edition of [WolvenKit](https://github.com/WolvenKit/WolvenKit). Tested with 9.1.1.
+   - Download it from the [WolvenKit releases](https://github.com/WolvenKit/WolvenKit/releases): pick the console download (its name starts with `WolvenKit.Console`), not the WolvenKit app. Unpack it into any folder, for example `C:\Tools\WolvenKit.Console` or `~/Tools/WolvenKit.Console`.
+   - The folder contains `WolvenKit.CLI.exe` (Windows), `WolvenKit.CLI.dll` (any system, started through `dotnet`) and, depending on the release, `WolvenKit.CLI` (Linux).
+   - It needs the **.NET runtime** the release was built for (9.1.1: .NET 10). Check with `dotnet --list-runtimes`; a line `Microsoft.NETCore.App 10.x` must be listed. Otherwise install it from [dot.net](https://dotnet.microsoft.com/download).
+   - The game itself is not needed for building.
+
+### Telling the script where WolvenKit is
+
+`tools/build_archive.py` accepts any of the following, either as its argument or in the environment variable `WOLVENKIT_CLI`:
+
+- the WolvenKit console **folder**: the script picks `WolvenKit.CLI.exe` on Windows, `WolvenKit.CLI` elsewhere, and falls back to `WolvenKit.CLI.dll`,
+- `WolvenKit.CLI.exe` or `WolvenKit.CLI` directly,
+- `WolvenKit.CLI.dll`, which runs through the `dotnet` command (useful on Linux and macOS when no native executable is included or it does not start).
+
+On Linux, the native executable may lose its executable flag when unpacked; the script then tells you to run `chmod +x <path>/WolvenKit.CLI`.
+
+### Building the archive
+
+Run the script from anywhere; all paths are resolved relative to the repository.
+
+Linux and macOS:
+```
+python3 tools/build_archive.py ~/Tools/WolvenKit.Console
+```
+
+Windows (PowerShell or Command Prompt):
+```
+py tools\build_archive.py C:\Tools\WolvenKit.Console
+```
+
+With the environment variable set once, the argument can be left out:
+```
+export WOLVENKIT_CLI=~/Tools/WolvenKit.Console      # Linux and macOS
+setx WOLVENKIT_CLI C:\Tools\WolvenKit.Console       # Windows, takes effect in new terminals
+python3 tools/build_archive.py
+```
+
+The script then:
+
+1. draws every padlock style in all prerendered sizes and writes `docs/padlock_styles.png`,
+2. reads `localization/*.json`, checks that every text key used in `src/r6/scripts` exists in `en-us.json` (it stops otherwise) and warns about unused keys,
+3. converts textures, atlases and texts into game resources with WolvenKit and packs them into `src/archive/pc/mod/FovSentinel.archive`,
+4. writes `src/archive/pc/mod/FovSentinel.archive.xl` with one line per language file.
+
+A successful run ends with `written .../FovSentinel.archive and .../FovSentinel.archive.xl`. WolvenKit prints a warning `Oodle couldn't be loaded` for each conversion; it can be ignored, archives built with it work in game. `python3 tools/build_archive.py --help` lists the options.
+
+### Testing in game
+
+Copy the contents of `src` into the game directory, so that `src/archive` and `src/r6` merge with the game's `archive` and `r6` folders. After deleting or renaming a script, remove the old file from `<GameDir>\r6\scripts\FovSentinel` as well. Compile errors are listed in `<GameDir>\r6\logs\redscript_rCURRENT.log`.
+
+### Making changes
+
+- **Texts:** edit `localization/en-us.json` and rebuild. Scripts reference texts only by key, through `GetLocalizedTextByKey(n"FovSentinel-...")` and the `@runtimeProperty` attributes in `Config.reds`. A new key needs an entry in `en-us.json`, or the build stops.
+- **Padlock styles:** a style is one entry in `STYLES` in `tools/build_archive.py`. Its order and name must match the enum `FovSentinelPadlockStyle` in `Config.reds` and the functions `FovSentinelPadlockAtlas` and `FovSentinelPadlockSolid` in `Hud.reds`, and it needs a display value (`ModSettings.displayValues.<Name>`) with a key in `en-us.json`.
+- **Padlock sizes:** `SIZES` in `tools/build_archive.py` must equal the list in `FovSentinelPadlockSize` in `Hud.reds`.
+- **Hotkeys:** a key binding property in `Config.reds` must have the same name as the `overridableUI` attribute of its button in `src/r6/input/FovSentinel.xml`.
+
+### Texture format
+
+The game is picky about UI textures written outside of WolvenKit's import, which needs DirectXTex and is not available on Linux. The script therefore writes them in a format that is known to work:
+
+- uncompressed 32-bit RGBA (`TCM_None`, `TRF_TrueColor`) without mipmaps, one 1024 x 256 texture per style; a 1024 x 1024 uncompressed texture did not load,
+- **premultiplied alpha**: the color channels hold coverage times alpha; plain white color in transparent pixels shows as a glowing square,
+- rows stored **bottom-up**, while atlas coordinates count from the top,
+- every part prerendered in each size of `SIZES` and drawn 1:1 by the HUD, because scaled UI textures look blurry at Full HD.
 
 ## Troubleshooting
 
@@ -66,14 +177,11 @@ When reporting issues, please provide:
 - The following log files:
   ```
   <GameDir>\red4ext\logs\fovcontrol-*.log
-  <GameDir>\bin\x64\plugins\cyber_engine_tweaks\mods\FovSentinel\FovSentinel.log
+  <GameDir>\r6\logs\redscript_rCURRENT.log
   ```
 
 ## Notes
 
-- If another tool also forces FOV, the one that locks first will take precedence. Disable or unlock the other tool if you need to switch.
-- Codeware is optional. Without it, the HUD shows the on-foot FOV while you drive unlocked. The lock itself works the same.
-
-## Tagline
-
-See your real FOV, and lock it when you need to. Minimal, precise, powered by FOV Control.
+- While any menu or photo mode is open, the lock of this mod is released so the graphics settings and the photo mode FOV slider work. Leaving locks again with the settings FOV.
+- If another tool also forces FOV, the one that locks first will take precedence. Disable or unlock the other tool if you need to switch, or turn on **Exclusive Lock Control**.
+- Do not run the CET and the REDscript edition at the same time. Both use the owner ID `FovSentinel`.

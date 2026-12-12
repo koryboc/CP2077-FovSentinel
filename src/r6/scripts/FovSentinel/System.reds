@@ -1,0 +1,728 @@
+public class FovSentinelTick extends DelayCallback {
+	public let m_system: wref<FovSentinelSystem>;
+
+	public func Call() -> Void {
+		if IsDefined(this.m_system) {
+			this.m_system.OnTick();
+		}
+	}
+}
+
+public class FovSentinelService extends ScriptableService {
+	private persistent let m_lastLocked: Bool;
+
+	public static func Get() -> ref<FovSentinelService> {
+		return GameInstance.GetScriptableServiceContainer().GetService(n"FovSentinelService") as FovSentinelService;
+	}
+
+	public func GetLastLocked() -> Bool = this.m_lastLocked;
+
+	public func SetLastLocked(locked: Bool) -> Void {
+		this.m_lastLocked = locked;
+	}
+}
+
+public class FovSentinelSystem extends ScriptableSystem {
+	private let m_enabled: Bool;
+	private let m_owner: ref<FovControlOwner>;
+	private let m_fppCam: ref<FovControlCamera>;
+	private let m_tppCam: ref<FovControlCamera>;
+	private let m_config: ref<FovSentinelConfig>;
+	private let m_automationConfig: ref<FovSentinelConfig>;
+	private let m_hud: ref<FovSentinelHud>;
+	private let m_tick: ref<FovSentinelTick>;
+	private let m_running: Bool;
+	private let m_scheduled: Bool;
+	private let m_startupTicks: Int32;
+	private let m_panelVisible: Bool;
+	private let m_lastRequested: Float;
+	private let m_inMenu: Bool;
+	private let m_inPhotoMode: Bool;
+	private let m_suspended: Bool;
+	private let m_menuListener: ref<CallbackHandle>;
+	private let m_photoModeListener: ref<CallbackHandle>;
+	private let m_wasOnFoot: Bool;
+	private let m_wasInScene: Bool;
+	private let m_wasTPP: Bool;
+	private let m_wasInVehicle: Bool;
+	private let m_sceneLocked: Bool;
+	private let m_vehicleLocked: Bool;
+	private let m_tppReleased: Bool;
+	private let m_viewReleased: Bool;
+	private let m_viewReleasedAtTV: Bool;
+	private let m_viewHandled: Bool;
+	private let m_viewSeen: Bool;
+
+	public static func Get(game: GameInstance) -> ref<FovSentinelSystem> {
+		let container = GameInstance.GetScriptableSystemsContainer(game);
+		return IsDefined(container) ? container.Get(n"FovSentinelSystem") as FovSentinelSystem : null;
+	}
+
+	private func OnAttach() -> Void {
+		this.m_config = new FovSentinelConfig();
+		this.m_panelVisible = this.m_config.panelEnabled;
+		ModSettings.RegisterListenerToModifications(this);
+
+		this.m_hud = new FovSentinelHud();
+		this.m_tick = new FovSentinelTick();
+		this.m_tick.m_system = this;
+
+		this.m_enabled = FovControl.IsPatchingAllowed();
+		if !this.m_enabled {
+			FTLog("[FovSentinel] " + GetLocalizedTextByKey(n"FovSentinel-Log-ModuleMissing"));
+			return;
+		}
+
+		this.m_owner = FovControl.Init("FovSentinel");
+		this.m_fppCam = this.m_owner.FPP();
+		this.m_tppCam = this.m_owner.TPP();
+
+		FTLog("[FovSentinel] " + GetLocalizedTextByKey(n"FovSentinel-Log-ModuleInit"));
+	}
+
+	private func OnDetach() -> Void {
+		this.m_running = false;
+		this.m_hud.Detach();
+	}
+
+	public cb func OnModSettingsChange() -> Void {
+		this.m_config = new FovSentinelConfig();
+		this.m_panelVisible = this.m_config.panelEnabled;
+		this.m_hud.Detach();
+	}
+
+	public func OnPlayerAttached(player: ref<PlayerPuppet>) -> Void {
+		if !this.m_enabled {
+			this.ShowMessage(GetLocalizedTextByKey(n"FovSentinel-Message-Incompatible"), SimpleMessageType.Negative);
+			return;
+		}
+
+		player.RegisterInputListener(this, n"FovSentinel_LockToggle");
+		player.RegisterInputListener(this, n"FovSentinel_LockOn");
+		player.RegisterInputListener(this, n"FovSentinel_LockOff");
+		player.RegisterInputListener(this, n"FovSentinel_PanelToggle");
+
+		let blackboards = GameInstance.GetBlackboardSystem(this.GetGameInstance());
+		let ui = blackboards.Get(GetAllBlackboardDefs().UI_System);
+		if IsDefined(ui) && !IsDefined(this.m_menuListener) {
+			this.m_menuListener = ui.RegisterListenerBool(GetAllBlackboardDefs().UI_System.IsInMenu, this, n"OnMenuChanged");
+		}
+		let photoMode = blackboards.Get(GetAllBlackboardDefs().PhotoMode);
+		if IsDefined(photoMode) && !IsDefined(this.m_photoModeListener) {
+			this.m_photoModeListener = photoMode.RegisterListenerBool(GetAllBlackboardDefs().PhotoMode.IsActive, this, n"OnPhotoModeChanged");
+		}
+
+		this.m_lastRequested = -1.0;
+		this.m_startupTicks = 10;
+		this.m_wasOnFoot = false;
+		this.m_wasInScene = false;
+		this.m_wasTPP = false;
+		this.m_wasInVehicle = false;
+		this.m_viewHandled = false;
+		this.m_automationConfig = this.m_config;
+		this.m_inMenu = false;
+		this.m_inPhotoMode = false;
+		this.m_suspended = false;
+		this.ResetAutomation();
+		this.m_running = true;
+		if !this.m_scheduled {
+			this.ScheduleTick();
+		}
+	}
+
+	public func OnPlayerDetached(player: ref<PlayerPuppet>) -> Void {
+		if IsDefined(player) {
+			player.UnregisterInputListener(this);
+		}
+		let blackboards = GameInstance.GetBlackboardSystem(this.GetGameInstance());
+		if IsDefined(this.m_menuListener) {
+			let ui = blackboards.Get(GetAllBlackboardDefs().UI_System);
+			if IsDefined(ui) {
+				ui.UnregisterListenerBool(GetAllBlackboardDefs().UI_System.IsInMenu, this.m_menuListener);
+			}
+			this.m_menuListener = null;
+		}
+		if IsDefined(this.m_photoModeListener) {
+			let photoMode = blackboards.Get(GetAllBlackboardDefs().PhotoMode);
+			if IsDefined(photoMode) {
+				photoMode.UnregisterListenerBool(GetAllBlackboardDefs().PhotoMode.IsActive, this.m_photoModeListener);
+			}
+			this.m_photoModeListener = null;
+		}
+		this.m_running = false;
+		this.m_hud.Detach();
+	}
+
+	protected cb func OnAction(action: ListenerAction, consumer: ListenerActionConsumer) -> Bool {
+		if !ListenerAction.IsButtonJustReleased(action) {
+			return false;
+		}
+
+		let name = ListenerAction.GetName(action);
+		if Equals(name, n"FovSentinel_LockToggle") {
+			let locked = this.ToggleLock();
+			this.Alert(locked ? this.LockedMessage() : GetLocalizedTextByKey(n"FovSentinel-Message-Unlocked"), locked);
+		} else if Equals(name, n"FovSentinel_LockOn") {
+			if this.Lock() {
+				this.Alert(this.LockedMessage(), true);
+			}
+		} else if Equals(name, n"FovSentinel_LockOff") {
+			if this.Unlock() {
+				this.Alert(GetLocalizedTextByKey(n"FovSentinel-Message-Unlocked"), false);
+			}
+		} else if Equals(name, n"FovSentinel_PanelToggle") {
+			this.m_panelVisible = !this.m_panelVisible;
+			return false;
+		}
+		this.ResetAutomation();
+		this.RememberLockState();
+		return false;
+	}
+
+	protected cb func OnMenuChanged(inMenu: Bool) -> Bool {
+		this.m_inMenu = inMenu;
+		this.UpdateSuspension();
+		return false;
+	}
+
+	protected cb func OnPhotoModeChanged(active: Bool) -> Bool {
+		this.m_inPhotoMode = active;
+		this.UpdateSuspension();
+		return false;
+	}
+
+	private func UpdateSuspension() -> Void {
+		if !this.m_enabled {
+			return;
+		}
+		if this.m_inMenu || this.m_inPhotoMode {
+			if this.m_owner.HoldsLock() {
+				this.m_suspended = this.Unlock();
+			}
+		} else if this.m_suspended {
+			this.m_suspended = false;
+			this.Lock();
+		}
+	}
+
+	public func IsLocked() -> Bool = this.m_enabled && FovControl.IsLocked();
+
+	public func IsTPP() -> Bool {
+		let player = GetPlayer(this.GetGameInstance());
+		if !IsDefined(player) {
+			return false;
+		}
+		let manager = player.FindVehicleCameraManager();
+		return IsDefined(manager) && manager.IsTPPActive();
+	}
+
+	public func GetCam() -> ref<FovControlCamera> {
+		if !this.m_enabled {
+			return null;
+		}
+		if IsDefined(this.m_tppCam) && this.IsTPP() && IsDefined(this.m_tppCam.GetComponent()) {
+			return this.m_tppCam;
+		}
+		return this.m_fppCam;
+	}
+
+	public func GetShownFOV(display: Bool) -> Float {
+		let cam = this.GetCam();
+		if !IsDefined(cam) {
+			return 0.0;
+		}
+
+		let fov: Float;
+		if this.IsLocked() {
+			fov = display ? cam.GetLockedDisplayFOV() : cam.GetLockedFOV();
+		} else {
+			fov = display ? cam.GetDisplayFOV() : cam.GetFOV();
+		}
+		return fov > 0.0 ? fov : 0.0;
+	}
+
+	public func GetRequestedFOV(display: Bool) -> Float {
+		let cam = this.GetCam();
+		if !IsDefined(cam) || !this.IsLocked() {
+			return -1.0;
+		}
+		let fov = display ? cam.GetRequestedDisplayFOV() : cam.GetRequestedFOV();
+		return fov >= 0.0 ? fov : -1.0;
+	}
+
+	public func GetSuppressedFOV(display: Bool) -> Float {
+		let cam = this.GetCam();
+		if !IsDefined(cam) || !this.IsLocked() {
+			return -1.0;
+		}
+		let fov = display ? cam.GetSuppressedDisplayFOV() : cam.GetSuppressedFOV();
+		return fov >= 0.0 ? fov : -1.0;
+	}
+
+	private func GetSettingsFOV() -> Float {
+		let settings = GameInstance.GetSettingsSystem(this.GetGameInstance());
+		if !IsDefined(settings) {
+			return -1.0;
+		}
+
+		let configVar = settings.GetVar(n"/graphics/basic", n"FieldOfView");
+		let floatVar = configVar as ConfigVarFloat;
+		if IsDefined(floatVar) {
+			return floatVar.GetValue();
+		}
+		let intVar = configVar as ConfigVarInt;
+		if IsDefined(intVar) {
+			return Cast<Float>(intVar.GetValue());
+		}
+		return -1.0;
+	}
+
+	private func ForceSettingsFOV() -> Bool {
+		let cam = this.GetCam();
+		if !IsDefined(cam) {
+			return false;
+		}
+
+		let value = this.GetSettingsFOV();
+		if value <= 0.0 {
+			return false;
+		}
+		value = Cast<Float>(FovSentinelRound(value));
+
+		if this.m_config.exclusiveLockControl {
+			for owner in FovControl.GetLockOwners() {
+				if NotEquals(owner, this.m_owner.GetId()) {
+					FovControl.Unlock(owner);
+				}
+			}
+		}
+
+		if AbsF(this.GetShownFOV(true) - value) < 0.0001 {
+			return false;
+		}
+		return cam.ForceDisplayFOV(value);
+	}
+
+	public func Lock() -> Bool {
+		if !this.m_enabled {
+			return false;
+		}
+		if this.m_owner.HoldsLock() {
+			return true;
+		}
+		if !this.m_owner.Lock() {
+			this.Error(GetLocalizedTextByKey(n"FovSentinel-Log-LockFailed"));
+			return false;
+		}
+		this.ForceSettingsFOV();
+		return true;
+	}
+
+	public func Unlock() -> Bool {
+		if !this.m_enabled {
+			return false;
+		}
+		if !this.m_owner.HoldsLock() {
+			return true;
+		}
+		if !this.m_owner.Unlock() {
+			this.Error(GetLocalizedTextByKey(n"FovSentinel-Log-UnlockFailed"));
+			return false;
+		}
+		return true;
+	}
+
+	public func ToggleLock() -> Bool {
+		if !this.m_enabled {
+			return false;
+		}
+		if this.m_owner.ToggleLock() && this.m_owner.HoldsLock() {
+			this.ForceSettingsFOV();
+		}
+		return this.m_owner.HoldsLock();
+	}
+
+	private func RememberLockState() -> Void {
+		let service = FovSentinelService.Get();
+		if IsDefined(service) && this.m_enabled {
+			service.SetLastLocked(this.m_owner.HoldsLock());
+		}
+	}
+
+	public func OnTick() -> Void {
+		this.m_scheduled = false;
+		if !this.m_running {
+			return;
+		}
+		if this.RunStartup() && !this.m_inMenu && !this.m_inPhotoMode {
+			this.RunAutomation();
+		}
+		this.UpdateHud();
+		this.ScheduleTick();
+	}
+
+	private func ScheduleTick() -> Void {
+		let delaySystem = GameInstance.GetDelaySystem(this.GetGameInstance());
+		if !IsDefined(delaySystem) {
+			return;
+		}
+		delaySystem.DelayCallback(this.m_tick, 0.1, false);
+		this.m_scheduled = true;
+	}
+
+	private func RunStartup() -> Bool {
+		if this.m_startupTicks <= 0 {
+			return true;
+		}
+		this.m_startupTicks -= 1;
+		if this.m_startupTicks > 0 {
+			return false;
+		}
+
+		let cam = this.GetCam();
+		if !IsDefined(cam) || !IsDefined(cam.GetComponent()) {
+			this.m_startupTicks = 5;
+			return false;
+		}
+
+		let service = FovSentinelService.Get();
+		let restore = IsDefined(service) && service.GetLastLocked();
+		if Equals(this.m_config.autoLock, FovSentinelAutoLock.Always) || (Equals(this.m_config.autoLock, FovSentinelAutoLock.RestoreLast) && restore) {
+			this.Lock();
+		}
+		return true;
+	}
+
+	private func RunAutomation() -> Void {
+		let config = this.m_config;
+		let game = this.GetGameInstance();
+		let player = GetPlayer(game);
+		if !IsDefined(player) {
+			return;
+		}
+
+		let inScene = this.IsInScene(player);
+		if NotEquals(inScene, this.m_wasInScene) {
+			this.m_wasInScene = inScene;
+			if inScene && config.autoLockInScenes && !this.m_owner.HoldsLock() {
+				this.m_sceneLocked = this.Lock();
+			} else if !inScene {
+				this.m_viewHandled = false;
+				if config.resetSceneOverride {
+					this.ResetSceneOverride();
+				}
+				if this.m_viewReleased {
+					this.m_viewReleased = false;
+					if this.m_sceneLocked {
+						this.m_sceneLocked = false;
+					} else {
+						this.Lock();
+					}
+				} else if this.m_sceneLocked {
+					this.m_sceneLocked = false;
+					this.Unlock();
+				}
+			}
+		}
+
+		if inScene && !this.m_viewHandled && this.IsCloseUpViewFOV(this.GetSuppressedFOV(false)) {
+			let atTV = this.IsInWorkspot(player);
+			let enabled = atTV ? config.autoUnlockAtTV : config.autoUnlockAtMirrors;
+			if enabled {
+				this.m_viewHandled = true;
+				if this.m_owner.HoldsLock() {
+					this.m_viewReleased = this.Unlock();
+					this.m_viewReleasedAtTV = atTV;
+					this.m_viewSeen = false;
+				}
+			}
+		}
+
+		if inScene && this.m_viewReleased {
+			let fov = this.IsLocked() ? this.GetSuppressedFOV(false) : this.GetShownFOV(false);
+			if this.IsCloseUpViewFOV(fov) {
+				this.m_viewSeen = true;
+			} else if this.m_viewSeen && fov > 0.0 {
+				this.m_viewReleased = false;
+				this.m_viewSeen = false;
+				this.m_viewHandled = false;
+				this.Lock();
+			}
+		}
+
+		let onFoot = !VehicleComponent.IsMountedToVehicle(game, player);
+		let tpp = this.IsTPP();
+
+		let inVehicle = !onFoot;
+		if NotEquals(inVehicle, this.m_wasInVehicle) {
+			this.m_wasInVehicle = inVehicle;
+			if inVehicle && config.autoLockInVehicle && !this.m_owner.HoldsLock() {
+				this.LockInVehicle(tpp);
+			} else if !inVehicle && this.m_vehicleLocked {
+				this.ReleaseVehicleLock();
+			}
+		}
+
+		if NotEquals(tpp, this.m_wasTPP) {
+			this.m_wasTPP = tpp;
+			if tpp && config.autoUnlockInTPP && this.m_owner.HoldsLock() {
+				this.m_tppReleased = this.Unlock();
+			} else if !tpp && this.m_tppReleased {
+				this.m_tppReleased = false;
+				this.Lock();
+			}
+		}
+
+		if NotEquals(onFoot, this.m_wasOnFoot) {
+			this.m_wasOnFoot = onFoot;
+			if onFoot && config.autoLockOnFoot {
+				this.Lock();
+			} else if onFoot && config.autoSetFovOnFoot {
+				this.ForceSettingsFOV();
+			}
+		}
+
+		this.ApplyChangedAutomation(inScene, inVehicle, tpp, onFoot);
+	}
+
+	private func ApplyChangedAutomation(inScene: Bool, inVehicle: Bool, tpp: Bool, onFoot: Bool) -> Void {
+		let before = this.m_automationConfig;
+		let config = this.m_config;
+		this.m_automationConfig = config;
+		if !IsDefined(before) {
+			return;
+		}
+
+		if !before.autoLockInScenes && config.autoLockInScenes && inScene && !this.m_owner.HoldsLock() {
+			this.m_sceneLocked = this.Lock();
+		} else if before.autoLockInScenes && !config.autoLockInScenes && this.m_sceneLocked {
+			this.m_sceneLocked = false;
+			this.Unlock();
+		}
+
+		if !before.autoLockInVehicle && config.autoLockInVehicle && inVehicle && !this.m_owner.HoldsLock() {
+			this.LockInVehicle(tpp);
+		} else if before.autoLockInVehicle && !config.autoLockInVehicle && this.m_vehicleLocked {
+			this.ReleaseVehicleLock();
+		}
+
+		let mirrorOff = before.autoUnlockAtMirrors && !config.autoUnlockAtMirrors && !this.m_viewReleasedAtTV;
+		let tvOff = before.autoUnlockAtTV && !config.autoUnlockAtTV && this.m_viewReleasedAtTV;
+		if (mirrorOff || tvOff) && this.m_viewReleased {
+			this.m_viewReleased = false;
+			this.Lock();
+		}
+
+		if !before.autoUnlockInTPP && config.autoUnlockInTPP && tpp && this.m_owner.HoldsLock() {
+			this.m_tppReleased = this.Unlock();
+		} else if before.autoUnlockInTPP && !config.autoUnlockInTPP && this.m_tppReleased {
+			this.m_tppReleased = false;
+			this.Lock();
+		}
+
+		if !before.autoLockOnFoot && config.autoLockOnFoot && onFoot {
+			this.Lock();
+		} else if !before.autoSetFovOnFoot && config.autoSetFovOnFoot && onFoot {
+			this.ForceSettingsFOV();
+		}
+	}
+
+	private func ResetAutomation() -> Void {
+		this.m_sceneLocked = false;
+		this.m_tppReleased = false;
+		this.m_vehicleLocked = false;
+		this.m_viewReleased = false;
+	}
+
+	private func LockInVehicle(tpp: Bool) -> Void {
+		if tpp && this.m_config.autoUnlockInTPP {
+			this.m_vehicleLocked = true;
+			this.m_tppReleased = true;
+		} else {
+			this.m_vehicleLocked = this.Lock();
+		}
+	}
+
+	private func ReleaseVehicleLock() -> Void {
+		this.m_vehicleLocked = false;
+		if this.m_tppReleased {
+			this.m_tppReleased = false;
+		} else {
+			this.Unlock();
+		}
+	}
+
+	// WIP: some scenes leave the FPP camera override at full weight until the next load.
+	private func ResetSceneOverride() -> Void {
+		if IsDefined(this.m_fppCam) && this.m_fppCam.GetCameraOverrideWeight() >= 0.999 && this.m_fppCam.ResetCameraOverride() {
+			FTLog("[FovSentinel] " + GetLocalizedTextByKey(n"FovSentinel-Log-OverrideReset"));
+		}
+	}
+
+	// WIP: mirror and TV scenes use internal FOV 30; other scenes may too.
+	private func IsCloseUpViewFOV(fov: Float) -> Bool = fov > 0.0 && AbsF(fov - 30.0) < 0.5;
+
+	private func IsInScene(player: ref<PlayerPuppet>) -> Bool = this.GetSceneTier(player) > 2;
+
+	private func GetSceneTier(player: ref<PlayerPuppet>) -> Int32 {
+		let psm = GameInstance.GetBlackboardSystem(this.GetGameInstance()).GetLocalInstanced(player.GetEntityID(), GetAllBlackboardDefs().PlayerStateMachine);
+		return IsDefined(psm) ? psm.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) : 0;
+	}
+
+	private func IsInWorkspot(player: ref<PlayerPuppet>) -> Bool {
+		let workspots = GameInstance.GetWorkspotSystem(this.GetGameInstance());
+		return IsDefined(workspots) && workspots.IsActorInWorkspot(player);
+	}
+
+	private func IsHudHidden() -> Bool {
+		let game = this.GetGameInstance();
+		let player = GetPlayer(game);
+		if !IsDefined(player) {
+			return true;
+		}
+
+		if this.m_config.hideInPhotoMode {
+			let photoMode = GameInstance.GetPhotoModeSystem(game);
+			if IsDefined(photoMode) && photoMode.IsPhotoModeActive() {
+				return true;
+			}
+		}
+
+		if this.m_config.hideInScenes && this.IsInScene(player) {
+			return true;
+		}
+
+		if this.m_config.hideInVehicles && VehicleComponent.IsMountedToVehicle(game, player) {
+			return true;
+		}
+
+		return this.m_config.hideInTPP && this.IsTPP();
+	}
+
+	private func GetOwnersText() -> String {
+		let text = "";
+		for owner in FovControl.GetLockOwners() {
+			text = StrLen(text) > 0 ? text + ", " + owner : owner;
+		}
+		return text;
+	}
+
+	private func UpdateHud() -> Void {
+		let state = new FovSentinelHudState();
+		state.locked = this.IsLocked();
+		state.foreign = state.locked && !this.m_owner.HoldsLock();
+		state.displayFov = this.GetShownFOV(true);
+		state.internalFov = this.GetShownFOV(false);
+		state.requestedFov = this.GetRequestedFOV(true);
+		state.requestedInternalFov = this.GetRequestedFOV(false);
+		state.suppressedFov = this.GetSuppressedFOV(true);
+		state.suppressedInternalFov = this.GetSuppressedFOV(false);
+		let player = GetPlayer(this.GetGameInstance());
+		if IsDefined(player) {
+			state.sceneTier = this.GetSceneTier(player);
+			state.inWorkspot = this.IsInWorkspot(player);
+		}
+		state.cameraOverride = this.m_enabled && IsDefined(this.m_fppCam) ? this.m_fppCam.GetCameraOverrideWeight() : -1.0;
+
+		let blocked = state.requestedFov >= 0.0 && (this.m_lastRequested < 0.0 || AbsF(state.requestedFov - this.m_lastRequested) > 0.0005);
+		this.m_lastRequested = state.requestedFov;
+
+		let showWidget: Bool;
+		switch this.m_config.widgetVisibility {
+			case FovSentinelVisibility.OnlyWhenLocked:
+				showWidget = state.locked;
+				break;
+			case FovSentinelVisibility.OnlyWhenUnlocked:
+				showWidget = !state.locked;
+				break;
+			case FovSentinelVisibility.OnlyWhenIntercepted:
+				showWidget = state.locked && state.ShowsRequested();
+				break;
+			default:
+				showWidget = true;
+		}
+		showWidget = showWidget && this.m_config.widgetEnabled;
+		let showPanel = this.m_panelVisible;
+
+		if (showWidget || showPanel) && this.IsHudHidden() {
+			showWidget = false;
+			showPanel = false;
+		}
+		if !showWidget && !showPanel {
+			this.m_hud.SetVisible(false, false);
+			return;
+		}
+
+		if !this.m_hud.Attach(this.m_config) {
+			return;
+		}
+
+		if blocked && this.m_config.widgetFlash {
+			this.m_hud.Flash();
+		}
+		if showPanel {
+			state.owners = this.GetOwnersText();
+		}
+
+		this.m_hud.SetVisible(showWidget, showPanel);
+		this.m_hud.Update(state);
+	}
+
+	private func LockedMessage() -> String {
+		return StrReplace(GetLocalizedTextByKey(n"FovSentinel-Message-Locked"), "{fov}", IntToString(FovSentinelRound(this.GetShownFOV(true))));
+	}
+
+	private func Alert(msg: String, isLocked: Bool) -> Void {
+		if this.m_config.alertsAllowed {
+			this.ShowMessage(msg, isLocked ? SimpleMessageType.Relic : SimpleMessageType.Negative);
+		}
+	}
+
+	private func Error(msg: String) -> Void {
+		FTLog("[FovSentinel] [Error] " + msg);
+		if this.m_config.errorsAllowed {
+			this.ShowMessage(msg, SimpleMessageType.Negative);
+		}
+	}
+
+	private func ShowMessage(msg: String, type: SimpleMessageType) -> Void {
+		let blackboard = GameInstance.GetBlackboardSystem(this.GetGameInstance()).Get(GetAllBlackboardDefs().UI_Notifications);
+		if !IsDefined(blackboard) {
+			return;
+		}
+
+		let message: SimpleScreenMessage;
+		message.isShown = true;
+		message.duration = 5.0;
+		message.message = msg;
+		message.type = type;
+		blackboard.SetVariant(GetAllBlackboardDefs().UI_Notifications.WarningMessage, ToVariant(message), true);
+	}
+}
+
+@wrapMethod(HUDManager)
+private final func PlayerAttachedCallback(playerPuppet: ref<GameObject>) -> Void {
+	wrappedMethod(playerPuppet);
+
+	let player = playerPuppet as PlayerPuppet;
+	if !IsDefined(player) {
+		return;
+	}
+	let system = FovSentinelSystem.Get(player.GetGame());
+	if IsDefined(system) {
+		system.OnPlayerAttached(player);
+	}
+}
+
+@wrapMethod(HUDManager)
+private final func PlayerDetachedCallback(playerPuppet: ref<GameObject>) -> Void {
+	let player = playerPuppet as PlayerPuppet;
+	if IsDefined(player) {
+		let system = FovSentinelSystem.Get(player.GetGame());
+		if IsDefined(system) {
+			system.OnPlayerDetached(player);
+		}
+	}
+
+	wrappedMethod(playerPuppet);
+}
