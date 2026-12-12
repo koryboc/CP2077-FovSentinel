@@ -187,6 +187,9 @@ public class FovSentinelSystem extends ScriptableSystem {
 
 	protected cb func OnPhotoModeChanged(active: Bool) -> Bool {
 		this.m_inPhotoMode = active;
+		if !active {
+			this.m_wasOnFoot = false;
+		}
 		this.UpdateSuspension();
 		return false;
 	}
@@ -450,10 +453,11 @@ public class FovSentinelSystem extends ScriptableSystem {
 			}
 		}
 
-		let onFoot = !VehicleComponent.IsMountedToVehicle(game, player);
+		let mounted = VehicleComponent.IsMountedToVehicle(game, player);
+		let onFoot = !mounted && !inScene && !this.IsInWorkspot(player);
 		let tpp = this.IsTPP();
 
-		let inVehicle = !onFoot;
+		let inVehicle = mounted;
 		if NotEquals(inVehicle, this.m_wasInVehicle) {
 			this.m_wasInVehicle = inVehicle;
 			if inVehicle && config.autoLockInVehicle && !this.m_owner.HoldsLock() {
