@@ -943,7 +943,7 @@ public class FovSentinelSystem extends ScriptableSystem {
 		return keys;
 	}
 
-	private func IsHudHidden() -> Bool {
+	private func IsWidgetHidden() -> Bool {
 		let game = this.GetGameInstance();
 		let player = GetPlayer(game);
 		if !IsDefined(player) {
@@ -1033,9 +1033,8 @@ public class FovSentinelSystem extends ScriptableSystem {
 		showWidget = showWidget && this.m_config.widgetEnabled;
 		let showPanel = this.m_panelVisible;
 
-		if (showWidget || showPanel) && this.IsHudHidden() {
+		if showWidget && this.IsWidgetHidden() {
 			showWidget = false;
-			showPanel = false;
 		}
 		if !showWidget && !showPanel {
 			this.m_hud.SetVisible(false, false);

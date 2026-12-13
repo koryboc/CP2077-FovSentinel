@@ -351,28 +351,28 @@ public class FovSentinelConfig {
 	public let panelOpacity: Int32 = 100;
 
 	@runtimeProperty("ModSettings.mod", "FovSentinel-Mod")
-	@runtimeProperty("ModSettings.category", "FovSentinel-Category-HideHUD")
+	@runtimeProperty("ModSettings.category", "FovSentinel-Category-HideWidget")
 	@runtimeProperty("ModSettings.category.order", "5")
 	@runtimeProperty("ModSettings.displayName", "FovSentinel-Setting-hideInPhotoMode")
 	@runtimeProperty("ModSettings.description", "FovSentinel-Setting-hideInPhotoMode-Description")
 	public let hideInPhotoMode: Bool = true;
 
 	@runtimeProperty("ModSettings.mod", "FovSentinel-Mod")
-	@runtimeProperty("ModSettings.category", "FovSentinel-Category-HideHUD")
+	@runtimeProperty("ModSettings.category", "FovSentinel-Category-HideWidget")
 	@runtimeProperty("ModSettings.category.order", "5")
 	@runtimeProperty("ModSettings.displayName", "FovSentinel-Setting-hideInScenes")
 	@runtimeProperty("ModSettings.description", "FovSentinel-Setting-hideInScenes-Description")
 	public let hideInScenes: Bool = true;
 
 	@runtimeProperty("ModSettings.mod", "FovSentinel-Mod")
-	@runtimeProperty("ModSettings.category", "FovSentinel-Category-HideHUD")
+	@runtimeProperty("ModSettings.category", "FovSentinel-Category-HideWidget")
 	@runtimeProperty("ModSettings.category.order", "5")
 	@runtimeProperty("ModSettings.displayName", "FovSentinel-Setting-hideInVehicles")
 	@runtimeProperty("ModSettings.description", "FovSentinel-Setting-hideInVehicles-Description")
 	public let hideInVehicles: Bool = false;
 
 	@runtimeProperty("ModSettings.mod", "FovSentinel-Mod")
-	@runtimeProperty("ModSettings.category", "FovSentinel-Category-HideHUD")
+	@runtimeProperty("ModSettings.category", "FovSentinel-Category-HideWidget")
 	@runtimeProperty("ModSettings.category.order", "5")
 	@runtimeProperty("ModSettings.displayName", "FovSentinel-Setting-hideInTPP")
 	@runtimeProperty("ModSettings.description", "FovSentinel-Setting-hideInTPP-Description")
