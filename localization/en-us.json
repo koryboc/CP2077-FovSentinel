@@ -9,6 +9,16 @@
   "FovSentinel-Setting-fovSentinelLockOff-Description": "Releases the lock of this mod. Locks held by other mods stay active.",
   "FovSentinel-Setting-fovSentinelPanelToggle": "Toggle Info Panel",
   "FovSentinel-Setting-fovSentinelPanelToggle-Description": "Shows or hides the info panel until the settings change.",
+  "FovSentinel-Category-SettingsRange": "Graphics Settings FOV Range",
+  "FovSentinel-Setting-settingsRangeEnabled": "Custom Slider Range",
+  "FovSentinel-Setting-settingsRangeEnabled-Description": "Changes the range of the FOV slider in the Graphics settings, so no file edits are needed. Turning it off restores the original range and brings the FOV back into it.",
+  "FovSentinel-Setting-settingsRangeMin": "    Lowest FOV",
+  "FovSentinel-Setting-settingsRangeMin-Description": "Lowest value of the FOV slider in the Graphics settings. The game default is 70.",
+  "FovSentinel-Setting-settingsRangeMax": "    Highest FOV",
+  "FovSentinel-Setting-settingsRangeMax-Description": "Highest value of the FOV slider in the Graphics settings. The game default is 100.",
+  "FovSentinel-Setting-settingsFovHint": "Field Of View",
+  "FovSentinel-Setting-settingsFovHint-Description": "The FOV itself is still changed in the Graphics settings of the game. The range set here applies to that slider.",
+  "FovSentinel-Value-SettingsFovHint-GraphicsSettings": "Set in Graphics settings",
   "FovSentinel-Category-Widget": "Widget",
   "FovSentinel-Setting-widgetEnabled": "Show Lock State Widget",
   "FovSentinel-Setting-widgetEnabled-Description": "Shows a padlock with the current FOV.",
@@ -190,5 +200,7 @@
   "FovSentinel-Log-ModuleMissing": "Module not found or outdated.",
   "FovSentinel-Log-LockFailed": "Failed to lock the field of view.",
   "FovSentinel-Log-UnlockFailed": "Failed to unlock the field of view.",
-  "FovSentinel-Log-OverrideReset": "Camera override left behind by a scene was reset."
+  "FovSentinel-Log-OverrideReset": "Camera override left behind by a scene was reset.",
+  "FovSentinel-Log-RangeInvalid": "The lowest FOV of the slider range must be below the highest.",
+  "FovSentinel-Log-RangeFailed": "Failed to change the FOV slider range."
 }

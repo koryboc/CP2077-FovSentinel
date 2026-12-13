@@ -41,6 +41,10 @@ enum FovSentinelColor {
 	Gray = 7
 }
 
+enum FovSentinelSettingsFovHint {
+	GraphicsSettings = 0
+}
+
 enum FovSentinelAutoLock {
 	Off = 0,
 	Always = 1,
@@ -77,15 +81,52 @@ public class FovSentinelConfig {
 	public let fovSentinelPanelToggle: EInputKey = EInputKey.IK_End;
 
 	@runtimeProperty("ModSettings.mod", "FovSentinel-Mod")
-	@runtimeProperty("ModSettings.category", "FovSentinel-Category-Widget")
+	@runtimeProperty("ModSettings.category", "FovSentinel-Category-SettingsRange")
 	@runtimeProperty("ModSettings.category.order", "1")
+	@runtimeProperty("ModSettings.displayName", "FovSentinel-Setting-settingsRangeEnabled")
+	@runtimeProperty("ModSettings.description", "FovSentinel-Setting-settingsRangeEnabled-Description")
+	public let settingsRangeEnabled: Bool = false;
+
+	@runtimeProperty("ModSettings.mod", "FovSentinel-Mod")
+	@runtimeProperty("ModSettings.category", "FovSentinel-Category-SettingsRange")
+	@runtimeProperty("ModSettings.category.order", "1")
+	@runtimeProperty("ModSettings.displayName", "FovSentinel-Setting-settingsRangeMin")
+	@runtimeProperty("ModSettings.description", "FovSentinel-Setting-settingsRangeMin-Description")
+	@runtimeProperty("ModSettings.dependency", "settingsRangeEnabled")
+	@runtimeProperty("ModSettings.step", "5")
+	@runtimeProperty("ModSettings.min", "30")
+	@runtimeProperty("ModSettings.max", "175")
+	public let settingsRangeMin: Int32 = 70;
+
+	@runtimeProperty("ModSettings.mod", "FovSentinel-Mod")
+	@runtimeProperty("ModSettings.category", "FovSentinel-Category-SettingsRange")
+	@runtimeProperty("ModSettings.category.order", "1")
+	@runtimeProperty("ModSettings.displayName", "FovSentinel-Setting-settingsRangeMax")
+	@runtimeProperty("ModSettings.description", "FovSentinel-Setting-settingsRangeMax-Description")
+	@runtimeProperty("ModSettings.dependency", "settingsRangeEnabled")
+	@runtimeProperty("ModSettings.step", "5")
+	@runtimeProperty("ModSettings.min", "30")
+	@runtimeProperty("ModSettings.max", "175")
+	public let settingsRangeMax: Int32 = 100;
+
+	@runtimeProperty("ModSettings.mod", "FovSentinel-Mod")
+	@runtimeProperty("ModSettings.category", "FovSentinel-Category-SettingsRange")
+	@runtimeProperty("ModSettings.category.order", "1")
+	@runtimeProperty("ModSettings.displayName", "FovSentinel-Setting-settingsFovHint")
+	@runtimeProperty("ModSettings.description", "FovSentinel-Setting-settingsFovHint-Description")
+	@runtimeProperty("ModSettings.displayValues.GraphicsSettings", "FovSentinel-Value-SettingsFovHint-GraphicsSettings")
+	public let settingsFovHint: FovSentinelSettingsFovHint = FovSentinelSettingsFovHint.GraphicsSettings;
+
+	@runtimeProperty("ModSettings.mod", "FovSentinel-Mod")
+	@runtimeProperty("ModSettings.category", "FovSentinel-Category-Widget")
+	@runtimeProperty("ModSettings.category.order", "2")
 	@runtimeProperty("ModSettings.displayName", "FovSentinel-Setting-widgetEnabled")
 	@runtimeProperty("ModSettings.description", "FovSentinel-Setting-widgetEnabled-Description")
 	public let widgetEnabled: Bool = true;
 
 	@runtimeProperty("ModSettings.mod", "FovSentinel-Mod")
 	@runtimeProperty("ModSettings.category", "FovSentinel-Category-Widget")
-	@runtimeProperty("ModSettings.category.order", "1")
+	@runtimeProperty("ModSettings.category.order", "2")
 	@runtimeProperty("ModSettings.displayName", "FovSentinel-Setting-widgetVisibility")
 	@runtimeProperty("ModSettings.description", "FovSentinel-Setting-widgetVisibility-Description")
 	@runtimeProperty("ModSettings.dependency", "widgetEnabled")
@@ -97,7 +138,7 @@ public class FovSentinelConfig {
 
 	@runtimeProperty("ModSettings.mod", "FovSentinel-Mod")
 	@runtimeProperty("ModSettings.category", "FovSentinel-Category-Widget")
-	@runtimeProperty("ModSettings.category.order", "1")
+	@runtimeProperty("ModSettings.category.order", "2")
 	@runtimeProperty("ModSettings.displayName", "FovSentinel-Setting-fovSentinelPadlockStyle")
 	@runtimeProperty("ModSettings.description", "FovSentinel-Setting-fovSentinelPadlockStyle-Description")
 	@runtimeProperty("ModSettings.dependency", "widgetEnabled")
@@ -118,7 +159,7 @@ public class FovSentinelConfig {
 
 	@runtimeProperty("ModSettings.mod", "FovSentinel-Mod")
 	@runtimeProperty("ModSettings.category", "FovSentinel-Category-Widget")
-	@runtimeProperty("ModSettings.category.order", "1")
+	@runtimeProperty("ModSettings.category.order", "2")
 	@runtimeProperty("ModSettings.displayName", "FovSentinel-Setting-widgetPosition")
 	@runtimeProperty("ModSettings.description", "FovSentinel-Setting-widgetPosition-Description")
 	@runtimeProperty("ModSettings.dependency", "widgetEnabled")
@@ -132,7 +173,7 @@ public class FovSentinelConfig {
 
 	@runtimeProperty("ModSettings.mod", "FovSentinel-Mod")
 	@runtimeProperty("ModSettings.category", "FovSentinel-Category-Widget")
-	@runtimeProperty("ModSettings.category.order", "1")
+	@runtimeProperty("ModSettings.category.order", "2")
 	@runtimeProperty("ModSettings.displayName", "FovSentinel-Setting-widgetMarginX")
 	@runtimeProperty("ModSettings.description", "FovSentinel-Setting-widgetMarginX-Description")
 	@runtimeProperty("ModSettings.dependency", "widgetEnabled")
@@ -143,7 +184,7 @@ public class FovSentinelConfig {
 
 	@runtimeProperty("ModSettings.mod", "FovSentinel-Mod")
 	@runtimeProperty("ModSettings.category", "FovSentinel-Category-Widget")
-	@runtimeProperty("ModSettings.category.order", "1")
+	@runtimeProperty("ModSettings.category.order", "2")
 	@runtimeProperty("ModSettings.displayName", "FovSentinel-Setting-widgetMarginY")
 	@runtimeProperty("ModSettings.description", "FovSentinel-Setting-widgetMarginY-Description")
 	@runtimeProperty("ModSettings.dependency", "widgetEnabled")
@@ -154,7 +195,7 @@ public class FovSentinelConfig {
 
 	@runtimeProperty("ModSettings.mod", "FovSentinel-Mod")
 	@runtimeProperty("ModSettings.category", "FovSentinel-Category-Widget")
-	@runtimeProperty("ModSettings.category.order", "1")
+	@runtimeProperty("ModSettings.category.order", "2")
 	@runtimeProperty("ModSettings.displayName", "FovSentinel-Setting-widgetSizeOffset")
 	@runtimeProperty("ModSettings.description", "FovSentinel-Setting-widgetSizeOffset-Description")
 	@runtimeProperty("ModSettings.dependency", "widgetEnabled")
@@ -165,7 +206,7 @@ public class FovSentinelConfig {
 
 	@runtimeProperty("ModSettings.mod", "FovSentinel-Mod")
 	@runtimeProperty("ModSettings.category", "FovSentinel-Category-Widget")
-	@runtimeProperty("ModSettings.category.order", "1")
+	@runtimeProperty("ModSettings.category.order", "2")
 	@runtimeProperty("ModSettings.displayName", "FovSentinel-Setting-widgetOpacity")
 	@runtimeProperty("ModSettings.description", "FovSentinel-Setting-widgetOpacity-Description")
 	@runtimeProperty("ModSettings.dependency", "widgetEnabled")
@@ -176,7 +217,7 @@ public class FovSentinelConfig {
 
 	@runtimeProperty("ModSettings.mod", "FovSentinel-Mod")
 	@runtimeProperty("ModSettings.category", "FovSentinel-Category-Widget")
-	@runtimeProperty("ModSettings.category.order", "1")
+	@runtimeProperty("ModSettings.category.order", "2")
 	@runtimeProperty("ModSettings.displayName", "FovSentinel-Setting-widgetFlash")
 	@runtimeProperty("ModSettings.description", "FovSentinel-Setting-widgetFlash-Description")
 	@runtimeProperty("ModSettings.dependency", "widgetEnabled")
@@ -184,7 +225,7 @@ public class FovSentinelConfig {
 
 	@runtimeProperty("ModSettings.mod", "FovSentinel-Mod")
 	@runtimeProperty("ModSettings.category", "FovSentinel-Category-Colors")
-	@runtimeProperty("ModSettings.category.order", "2")
+	@runtimeProperty("ModSettings.category.order", "3")
 	@runtimeProperty("ModSettings.displayName", "FovSentinel-Setting-colorLocked")
 	@runtimeProperty("ModSettings.description", "FovSentinel-Setting-colorLocked-Description")
 	@runtimeProperty("ModSettings.displayValues.Cyan", "FovSentinel-Value-Color-Cyan")
@@ -199,7 +240,7 @@ public class FovSentinelConfig {
 
 	@runtimeProperty("ModSettings.mod", "FovSentinel-Mod")
 	@runtimeProperty("ModSettings.category", "FovSentinel-Category-Colors")
-	@runtimeProperty("ModSettings.category.order", "2")
+	@runtimeProperty("ModSettings.category.order", "3")
 	@runtimeProperty("ModSettings.displayName", "FovSentinel-Setting-colorUnlocked")
 	@runtimeProperty("ModSettings.description", "FovSentinel-Setting-colorUnlocked-Description")
 	@runtimeProperty("ModSettings.displayValues.Cyan", "FovSentinel-Value-Color-Cyan")
@@ -214,7 +255,7 @@ public class FovSentinelConfig {
 
 	@runtimeProperty("ModSettings.mod", "FovSentinel-Mod")
 	@runtimeProperty("ModSettings.category", "FovSentinel-Category-Colors")
-	@runtimeProperty("ModSettings.category.order", "2")
+	@runtimeProperty("ModSettings.category.order", "3")
 	@runtimeProperty("ModSettings.displayName", "FovSentinel-Setting-colorForeign")
 	@runtimeProperty("ModSettings.description", "FovSentinel-Setting-colorForeign-Description")
 	@runtimeProperty("ModSettings.displayValues.Cyan", "FovSentinel-Value-Color-Cyan")
@@ -229,7 +270,7 @@ public class FovSentinelConfig {
 
 	@runtimeProperty("ModSettings.mod", "FovSentinel-Mod")
 	@runtimeProperty("ModSettings.category", "FovSentinel-Category-Colors")
-	@runtimeProperty("ModSettings.category.order", "2")
+	@runtimeProperty("ModSettings.category.order", "3")
 	@runtimeProperty("ModSettings.displayName", "FovSentinel-Setting-colorRequested")
 	@runtimeProperty("ModSettings.description", "FovSentinel-Setting-colorRequested-Description")
 	@runtimeProperty("ModSettings.displayValues.Cyan", "FovSentinel-Value-Color-Cyan")
@@ -244,21 +285,21 @@ public class FovSentinelConfig {
 
 	@runtimeProperty("ModSettings.mod", "FovSentinel-Mod")
 	@runtimeProperty("ModSettings.category", "FovSentinel-Category-InfoPanel")
-	@runtimeProperty("ModSettings.category.order", "3")
+	@runtimeProperty("ModSettings.category.order", "4")
 	@runtimeProperty("ModSettings.displayName", "FovSentinel-Setting-panelEnabled")
 	@runtimeProperty("ModSettings.description", "FovSentinel-Setting-panelEnabled-Description")
 	public let panelEnabled: Bool = false;
 
 	@runtimeProperty("ModSettings.mod", "FovSentinel-Mod")
 	@runtimeProperty("ModSettings.category", "FovSentinel-Category-InfoPanel")
-	@runtimeProperty("ModSettings.category.order", "3")
+	@runtimeProperty("ModSettings.category.order", "4")
 	@runtimeProperty("ModSettings.displayName", "FovSentinel-Setting-panelShowInternal")
 	@runtimeProperty("ModSettings.description", "FovSentinel-Setting-panelShowInternal-Description")
 	public let panelShowInternal: Bool = false;
 
 	@runtimeProperty("ModSettings.mod", "FovSentinel-Mod")
 	@runtimeProperty("ModSettings.category", "FovSentinel-Category-InfoPanel")
-	@runtimeProperty("ModSettings.category.order", "3")
+	@runtimeProperty("ModSettings.category.order", "4")
 	@runtimeProperty("ModSettings.displayName", "FovSentinel-Setting-panelPosition")
 	@runtimeProperty("ModSettings.description", "FovSentinel-Setting-panelPosition-Description")
 	@runtimeProperty("ModSettings.displayValues.TopLeft", "FovSentinel-Value-Position-TopLeft")
@@ -271,7 +312,7 @@ public class FovSentinelConfig {
 
 	@runtimeProperty("ModSettings.mod", "FovSentinel-Mod")
 	@runtimeProperty("ModSettings.category", "FovSentinel-Category-InfoPanel")
-	@runtimeProperty("ModSettings.category.order", "3")
+	@runtimeProperty("ModSettings.category.order", "4")
 	@runtimeProperty("ModSettings.displayName", "FovSentinel-Setting-panelMarginX")
 	@runtimeProperty("ModSettings.description", "FovSentinel-Setting-panelMarginX-Description")
 	@runtimeProperty("ModSettings.step", "4")
@@ -281,7 +322,7 @@ public class FovSentinelConfig {
 
 	@runtimeProperty("ModSettings.mod", "FovSentinel-Mod")
 	@runtimeProperty("ModSettings.category", "FovSentinel-Category-InfoPanel")
-	@runtimeProperty("ModSettings.category.order", "3")
+	@runtimeProperty("ModSettings.category.order", "4")
 	@runtimeProperty("ModSettings.displayName", "FovSentinel-Setting-panelMarginY")
 	@runtimeProperty("ModSettings.description", "FovSentinel-Setting-panelMarginY-Description")
 	@runtimeProperty("ModSettings.step", "4")
@@ -291,7 +332,7 @@ public class FovSentinelConfig {
 
 	@runtimeProperty("ModSettings.mod", "FovSentinel-Mod")
 	@runtimeProperty("ModSettings.category", "FovSentinel-Category-InfoPanel")
-	@runtimeProperty("ModSettings.category.order", "3")
+	@runtimeProperty("ModSettings.category.order", "4")
 	@runtimeProperty("ModSettings.displayName", "FovSentinel-Setting-panelSizeOffset")
 	@runtimeProperty("ModSettings.description", "FovSentinel-Setting-panelSizeOffset-Description")
 	@runtimeProperty("ModSettings.step", "1")
@@ -301,7 +342,7 @@ public class FovSentinelConfig {
 
 	@runtimeProperty("ModSettings.mod", "FovSentinel-Mod")
 	@runtimeProperty("ModSettings.category", "FovSentinel-Category-InfoPanel")
-	@runtimeProperty("ModSettings.category.order", "3")
+	@runtimeProperty("ModSettings.category.order", "4")
 	@runtimeProperty("ModSettings.displayName", "FovSentinel-Setting-panelOpacity")
 	@runtimeProperty("ModSettings.description", "FovSentinel-Setting-panelOpacity-Description")
 	@runtimeProperty("ModSettings.step", "1")
@@ -311,35 +352,35 @@ public class FovSentinelConfig {
 
 	@runtimeProperty("ModSettings.mod", "FovSentinel-Mod")
 	@runtimeProperty("ModSettings.category", "FovSentinel-Category-HideHUD")
-	@runtimeProperty("ModSettings.category.order", "4")
+	@runtimeProperty("ModSettings.category.order", "5")
 	@runtimeProperty("ModSettings.displayName", "FovSentinel-Setting-hideInPhotoMode")
 	@runtimeProperty("ModSettings.description", "FovSentinel-Setting-hideInPhotoMode-Description")
 	public let hideInPhotoMode: Bool = true;
 
 	@runtimeProperty("ModSettings.mod", "FovSentinel-Mod")
 	@runtimeProperty("ModSettings.category", "FovSentinel-Category-HideHUD")
-	@runtimeProperty("ModSettings.category.order", "4")
+	@runtimeProperty("ModSettings.category.order", "5")
 	@runtimeProperty("ModSettings.displayName", "FovSentinel-Setting-hideInScenes")
 	@runtimeProperty("ModSettings.description", "FovSentinel-Setting-hideInScenes-Description")
 	public let hideInScenes: Bool = true;
 
 	@runtimeProperty("ModSettings.mod", "FovSentinel-Mod")
 	@runtimeProperty("ModSettings.category", "FovSentinel-Category-HideHUD")
-	@runtimeProperty("ModSettings.category.order", "4")
+	@runtimeProperty("ModSettings.category.order", "5")
 	@runtimeProperty("ModSettings.displayName", "FovSentinel-Setting-hideInVehicles")
 	@runtimeProperty("ModSettings.description", "FovSentinel-Setting-hideInVehicles-Description")
 	public let hideInVehicles: Bool = false;
 
 	@runtimeProperty("ModSettings.mod", "FovSentinel-Mod")
 	@runtimeProperty("ModSettings.category", "FovSentinel-Category-HideHUD")
-	@runtimeProperty("ModSettings.category.order", "4")
+	@runtimeProperty("ModSettings.category.order", "5")
 	@runtimeProperty("ModSettings.displayName", "FovSentinel-Setting-hideInTPP")
 	@runtimeProperty("ModSettings.description", "FovSentinel-Setting-hideInTPP-Description")
 	public let hideInTPP: Bool = false;
 
 	@runtimeProperty("ModSettings.mod", "FovSentinel-Mod")
 	@runtimeProperty("ModSettings.category", "FovSentinel-Category-Automation")
-	@runtimeProperty("ModSettings.category.order", "5")
+	@runtimeProperty("ModSettings.category.order", "6")
 	@runtimeProperty("ModSettings.displayName", "FovSentinel-Setting-autoLock")
 	@runtimeProperty("ModSettings.description", "FovSentinel-Setting-autoLock-Description")
 	@runtimeProperty("ModSettings.displayValues.Off", "FovSentinel-Value-AutoLock-Off")
@@ -349,84 +390,84 @@ public class FovSentinelConfig {
 
 	@runtimeProperty("ModSettings.mod", "FovSentinel-Mod")
 	@runtimeProperty("ModSettings.category", "FovSentinel-Category-Automation")
-	@runtimeProperty("ModSettings.category.order", "5")
+	@runtimeProperty("ModSettings.category.order", "6")
 	@runtimeProperty("ModSettings.displayName", "FovSentinel-Setting-autoLockOnFoot")
 	@runtimeProperty("ModSettings.description", "FovSentinel-Setting-autoLockOnFoot-Description")
 	public let autoLockOnFoot: Bool = false;
 
 	@runtimeProperty("ModSettings.mod", "FovSentinel-Mod")
 	@runtimeProperty("ModSettings.category", "FovSentinel-Category-Automation")
-	@runtimeProperty("ModSettings.category.order", "5")
+	@runtimeProperty("ModSettings.category.order", "6")
 	@runtimeProperty("ModSettings.displayName", "FovSentinel-Setting-autoSetFovOnFoot")
 	@runtimeProperty("ModSettings.description", "FovSentinel-Setting-autoSetFovOnFoot-Description")
 	public let autoSetFovOnFoot: Bool = true;
 
 	@runtimeProperty("ModSettings.mod", "FovSentinel-Mod")
 	@runtimeProperty("ModSettings.category", "FovSentinel-Category-Automation")
-	@runtimeProperty("ModSettings.category.order", "5")
+	@runtimeProperty("ModSettings.category.order", "6")
 	@runtimeProperty("ModSettings.displayName", "FovSentinel-Setting-autoLockInVehicle")
 	@runtimeProperty("ModSettings.description", "FovSentinel-Setting-autoLockInVehicle-Description")
 	public let autoLockInVehicle: Bool = true;
 
 	@runtimeProperty("ModSettings.mod", "FovSentinel-Mod")
 	@runtimeProperty("ModSettings.category", "FovSentinel-Category-Automation")
-	@runtimeProperty("ModSettings.category.order", "5")
+	@runtimeProperty("ModSettings.category.order", "6")
 	@runtimeProperty("ModSettings.displayName", "FovSentinel-Setting-autoLockInScenes")
 	@runtimeProperty("ModSettings.description", "FovSentinel-Setting-autoLockInScenes-Description")
 	public let autoLockInScenes: Bool = true;
 
 	@runtimeProperty("ModSettings.mod", "FovSentinel-Mod")
 	@runtimeProperty("ModSettings.category", "FovSentinel-Category-Automation")
-	@runtimeProperty("ModSettings.category.order", "5")
+	@runtimeProperty("ModSettings.category.order", "6")
 	@runtimeProperty("ModSettings.displayName", "FovSentinel-Setting-resetSceneOverride")
 	@runtimeProperty("ModSettings.description", "FovSentinel-Setting-resetSceneOverride-Description")
 	public let resetSceneOverride: Bool = true;
 
 	@runtimeProperty("ModSettings.mod", "FovSentinel-Mod")
 	@runtimeProperty("ModSettings.category", "FovSentinel-Category-Automation")
-	@runtimeProperty("ModSettings.category.order", "5")
+	@runtimeProperty("ModSettings.category.order", "6")
 	@runtimeProperty("ModSettings.displayName", "FovSentinel-Setting-autoUnlockAtMirrors")
 	@runtimeProperty("ModSettings.description", "FovSentinel-Setting-autoUnlockAtMirrors-Description")
 	public let autoUnlockAtMirrors: Bool = true;
 
 	@runtimeProperty("ModSettings.mod", "FovSentinel-Mod")
 	@runtimeProperty("ModSettings.category", "FovSentinel-Category-Automation")
-	@runtimeProperty("ModSettings.category.order", "5")
+	@runtimeProperty("ModSettings.category.order", "6")
 	@runtimeProperty("ModSettings.displayName", "FovSentinel-Setting-autoUnlockAtTV")
 	@runtimeProperty("ModSettings.description", "FovSentinel-Setting-autoUnlockAtTV-Description")
 	public let autoUnlockAtTV: Bool = false;
 
 	@runtimeProperty("ModSettings.mod", "FovSentinel-Mod")
 	@runtimeProperty("ModSettings.category", "FovSentinel-Category-Automation")
-	@runtimeProperty("ModSettings.category.order", "5")
+	@runtimeProperty("ModSettings.category.order", "6")
 	@runtimeProperty("ModSettings.displayName", "FovSentinel-Setting-smoothViewTransitions")
 	@runtimeProperty("ModSettings.description", "FovSentinel-Setting-smoothViewTransitions-Description")
 	public let smoothViewTransitions: Bool = true;
 
 	@runtimeProperty("ModSettings.mod", "FovSentinel-Mod")
 	@runtimeProperty("ModSettings.category", "FovSentinel-Category-Automation")
-	@runtimeProperty("ModSettings.category.order", "5")
+	@runtimeProperty("ModSettings.category.order", "6")
 	@runtimeProperty("ModSettings.displayName", "FovSentinel-Setting-autoUnlockInTPP")
 	@runtimeProperty("ModSettings.description", "FovSentinel-Setting-autoUnlockInTPP-Description")
 	public let autoUnlockInTPP: Bool = true;
 
 	@runtimeProperty("ModSettings.mod", "FovSentinel-Mod")
 	@runtimeProperty("ModSettings.category", "FovSentinel-Category-Automation")
-	@runtimeProperty("ModSettings.category.order", "5")
+	@runtimeProperty("ModSettings.category.order", "6")
 	@runtimeProperty("ModSettings.displayName", "FovSentinel-Setting-exclusiveLockControl")
 	@runtimeProperty("ModSettings.description", "FovSentinel-Setting-exclusiveLockControl-Description")
 	public let exclusiveLockControl: Bool = false;
 
 	@runtimeProperty("ModSettings.mod", "FovSentinel-Mod")
 	@runtimeProperty("ModSettings.category", "FovSentinel-Category-Notifications")
-	@runtimeProperty("ModSettings.category.order", "6")
+	@runtimeProperty("ModSettings.category.order", "7")
 	@runtimeProperty("ModSettings.displayName", "FovSentinel-Setting-alertsAllowed")
 	@runtimeProperty("ModSettings.description", "FovSentinel-Setting-alertsAllowed-Description")
 	public let alertsAllowed: Bool = false;
 
 	@runtimeProperty("ModSettings.mod", "FovSentinel-Mod")
 	@runtimeProperty("ModSettings.category", "FovSentinel-Category-Notifications")
-	@runtimeProperty("ModSettings.category.order", "6")
+	@runtimeProperty("ModSettings.category.order", "7")
 	@runtimeProperty("ModSettings.displayName", "FovSentinel-Setting-errorsAllowed")
 	@runtimeProperty("ModSettings.description", "FovSentinel-Setting-errorsAllowed-Description")
 	public let errorsAllowed: Bool = true;

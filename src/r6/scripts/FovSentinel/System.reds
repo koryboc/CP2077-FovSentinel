@@ -110,9 +110,11 @@ public class FovSentinelSystem extends ScriptableSystem {
 	}
 
 	public cb func OnModSettingsChange() -> Void {
+		let previous = this.m_config;
 		this.m_config = new FovSentinelConfig();
 		this.m_panelVisible = this.m_config.panelEnabled;
 		this.m_hud.Detach();
+		this.ApplySettingsRange(previous.settingsRangeEnabled);
 	}
 
 	public func OnPlayerAttached(player: ref<PlayerPuppet>) -> Void {
@@ -120,6 +122,8 @@ public class FovSentinelSystem extends ScriptableSystem {
 			this.ShowMessage(GetLocalizedTextByKey(n"FovSentinel-Message-Incompatible"), SimpleMessageType.Negative);
 			return;
 		}
+
+		this.ApplySettingsRange(this.m_config.settingsRangeEnabled);
 
 		player.RegisterInputListener(this, n"FovSentinel_LockToggle");
 		player.RegisterInputListener(this, n"FovSentinel_LockOn");
@@ -320,6 +324,82 @@ public class FovSentinelSystem extends ScriptableSystem {
 			return Cast<Float>(intVar.GetValue());
 		}
 		return -1.0;
+	}
+
+	private func ApplySettingsRange(wasEnabled: Bool) -> Void {
+		if !this.m_enabled || FovControl.GetSettingsFOVMax() < 0.0 {
+			return;
+		}
+
+		if !this.m_config.settingsRangeEnabled {
+			if wasEnabled {
+				if FovControl.ResetSettingsFOVRange() {
+					this.ClampSettingsFOVValue();
+				} else {
+					this.Error(GetLocalizedTextByKey(n"FovSentinel-Log-RangeFailed"));
+				}
+			}
+			return;
+		}
+
+		if wasEnabled && !FovControl.IsSettingsFOVRangeConfigured() {
+			this.DisableSettingsRange();
+			return;
+		}
+
+		let min = Cast<Float>(this.m_config.settingsRangeMin);
+		let max = Cast<Float>(this.m_config.settingsRangeMax);
+		if min >= max {
+			this.Error(GetLocalizedTextByKey(n"FovSentinel-Log-RangeInvalid"));
+			return;
+		}
+		if AbsF(FovControl.GetSettingsFOVMin() - min) < 0.01 && AbsF(FovControl.GetSettingsFOVMax() - max) < 0.01 {
+			return;
+		}
+
+		let value = this.GetSettingsFOV();
+		let applied = value > 0.0 ? FovControl.SetSettingsFOVRange(min, max, value) : FovControl.SetSettingsFOVRange(min, max);
+		if !applied {
+			this.Error(GetLocalizedTextByKey(n"FovSentinel-Log-RangeFailed"));
+		}
+	}
+
+	private func DisableSettingsRange() -> Void {
+		for configVar in ModSettings.GetVars(n"FovSentinel-Mod", n"FovSentinel-Category-SettingsRange") {
+			let boolVar = configVar as ModConfigVarBool;
+			if IsDefined(boolVar) && Equals(boolVar.GetName(), n"settingsRangeEnabled") {
+				boolVar.SetValue(false);
+				ModSettings.AcceptChanges();
+				return;
+			}
+		}
+	}
+
+	private func ClampSettingsFOVValue() -> Void {
+		let value = this.GetSettingsFOV();
+		let min = FovControl.GetSettingsFOVMin();
+		let max = FovControl.GetSettingsFOVMax();
+		if value < 0.0 || min < 0.0 || max < 0.0 {
+			return;
+		}
+		if value > max {
+			this.SetSettingsFOVValue(max);
+		} else if value < min {
+			this.SetSettingsFOVValue(min);
+		}
+	}
+
+	private func SetSettingsFOVValue(value: Float) -> Void {
+		let settings = GameInstance.GetSettingsSystem(this.GetGameInstance());
+		let fovVar = IsDefined(settings) ? settings.GetVar(n"/graphics/basic", n"FieldOfView") as ConfigVarFloat : null;
+		if !IsDefined(fovVar) {
+			return;
+		}
+
+		fovVar.SetValue(value);
+		if settings.NeedsConfirmation() {
+			settings.ConfirmChanges();
+		}
 	}
 
 	private func ForceSettingsFOV() -> Bool {
