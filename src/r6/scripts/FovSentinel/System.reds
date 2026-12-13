@@ -66,6 +66,7 @@ public class FovSentinelSystem extends ScriptableSystem {
 	private let m_viewReleasedAtTV: Bool;
 	private let m_viewHandled: Bool;
 	private let m_viewSeen: Bool;
+	private let m_atMirror: Bool;
 	private let m_afterViewTicks: Int32;
 	private let m_fadeActive: Bool;
 	private let m_fadeAtTV: Bool;
@@ -151,6 +152,7 @@ public class FovSentinelSystem extends ScriptableSystem {
 		this.m_wasTPP = false;
 		this.m_wasInVehicle = false;
 		this.m_viewHandled = false;
+		this.m_atMirror = false;
 		this.m_automationConfig = this.m_config;
 		this.m_inMenu = false;
 		this.m_inPhotoMode = false;
@@ -801,6 +803,14 @@ public class FovSentinelSystem extends ScriptableSystem {
 	// WIP: mirror and TV scenes use internal FOV 30; other scenes may too.
 	private func IsCloseUpViewFOV(fov: Float) -> Bool = fov > 0.0 && AbsF(fov - 30.0) < 0.5;
 
+	private func UpdateMirrorState(state: ref<FovSentinelHudState>) -> Void {
+		if !this.IsCloseUpViewFOV(state.internalFov) && !this.IsCloseUpViewFOV(state.suppressedInternalFov) {
+			this.m_atMirror = false;
+		} else if state.inScene && !state.inWorkspot {
+			this.m_atMirror = true;
+		}
+	}
+
 	private func IsInScene(player: ref<PlayerPuppet>) -> Bool = this.GetSceneTier(player) > 2;
 
 	private func GetPlayerStateMachine(player: ref<PlayerPuppet>) -> ref<IBlackboard> {
@@ -815,6 +825,11 @@ public class FovSentinelSystem extends ScriptableSystem {
 	private func IsInWorkspot(player: ref<PlayerPuppet>) -> Bool {
 		let workspots = GameInstance.GetWorkspotSystem(this.GetGameInstance());
 		return IsDefined(workspots) && workspots.IsActorInWorkspot(player);
+	}
+
+	private func IsAtScreen(player: ref<PlayerPuppet>) -> Bool {
+		let psm = this.GetPlayerStateMachine(player);
+		return IsDefined(psm) && psm.GetBool(GetAllBlackboardDefs().PlayerStateMachine.IsUIZoomDevice);
 	}
 
 	private func IsInCombat(player: ref<PlayerPuppet>) -> Bool {
@@ -901,6 +916,11 @@ public class FovSentinelSystem extends ScriptableSystem {
 		if this.m_viewReleased || (this.m_fadeActive && !this.m_fadeLocking) {
 			let atTV = this.m_viewReleased ? this.m_viewReleasedAtTV : this.m_fadeAtTV;
 			ArrayPush(keys, atTV ? n"FovSentinel-Situation-TV" : n"FovSentinel-Situation-Mirror");
+		} else if this.m_atMirror {
+			ArrayPush(keys, n"FovSentinel-Situation-Mirror");
+		}
+		if state.atScreen {
+			ArrayPush(keys, n"FovSentinel-Situation-Screen");
 		}
 		if state.inBraindance {
 			ArrayPush(keys, n"FovSentinel-Situation-Braindance");
@@ -943,30 +963,30 @@ public class FovSentinelSystem extends ScriptableSystem {
 		return keys;
 	}
 
-	private func IsWidgetHidden() -> Bool {
-		let game = this.GetGameInstance();
-		let player = GetPlayer(game);
-		if !IsDefined(player) {
+	private func IsWidgetHidden(state: ref<FovSentinelHudState>) -> Bool {
+		if !IsDefined(GetPlayer(this.GetGameInstance())) {
 			return true;
 		}
 
-		if this.m_config.hideInPhotoMode {
-			let photoMode = GameInstance.GetPhotoModeSystem(game);
-			if IsDefined(photoMode) && photoMode.IsPhotoModeActive() {
-				return true;
-			}
-		}
-
-		if this.m_config.hideInScenes && this.IsInScene(player) {
-			return true;
-		}
-
-		if this.m_config.hideInVehicles && VehicleComponent.IsMountedToVehicle(game, player) {
-			return true;
-		}
-
-		return this.m_config.hideInTPP && this.IsTPP();
+		let config = this.m_config;
+		return this.HidesWidgetIn(config.hideInScenes, state, n"FovSentinel-Situation-Scene")
+			|| this.HidesWidgetIn(config.hideAtMirrors, state, n"FovSentinel-Situation-Mirror")
+			|| this.HidesWidgetIn(config.hideAtScreens, state, n"FovSentinel-Situation-Screen")
+			|| this.HidesWidgetIn(config.hideOnFoot, state, n"FovSentinel-Situation-OnFoot")
+			|| this.HidesWidgetIn(config.hideInCarFPP, state, n"FovSentinel-Situation-CarFPP")
+			|| this.HidesWidgetIn(config.hideInCarTPP, state, n"FovSentinel-Situation-CarTPP")
+			|| this.HidesWidgetIn(config.hideOnBikeFPP, state, n"FovSentinel-Situation-BikeFPP")
+			|| this.HidesWidgetIn(config.hideOnBikeTPP, state, n"FovSentinel-Situation-BikeTPP")
+			|| this.HidesWidgetIn(config.hideWhileHacking, state, n"FovSentinel-Situation-Hacking")
+			|| this.HidesWidgetIn(config.hideInCombat, state, n"FovSentinel-Situation-Combat")
+			|| this.HidesWidgetIn(config.hideInCover, state, n"FovSentinel-Situation-Cover")
+			|| this.HidesWidgetIn(config.hideWithMelee, state, n"FovSentinel-Situation-Melee")
+			|| this.HidesWidgetIn(config.hideWithRanged, state, n"FovSentinel-Situation-Ranged")
+			|| this.HidesWidgetIn(config.hideWhileCarrying, state, n"FovSentinel-Situation-Carrying")
+			|| this.HidesWidgetIn(config.hideAsJohnny, state, n"FovSentinel-Situation-Johnny");
 	}
+
+	private func HidesWidgetIn(enabled: Bool, state: ref<FovSentinelHudState>, key: CName) -> Bool = enabled && ArrayContains(state.situations, key);
 
 	private func GetOwnersText() -> String {
 		let text = "";
@@ -997,6 +1017,7 @@ public class FovSentinelSystem extends ScriptableSystem {
 			state.sceneTier = this.GetSceneTier(player);
 			state.inScene = this.IsInScene(player);
 			state.inWorkspot = this.IsInWorkspot(player);
+			state.atScreen = this.IsAtScreen(player);
 			state.inCombat = this.IsInCombat(player);
 			state.inCover = this.IsInCover(player);
 			state.weapon = this.GetWeaponKey(player);
@@ -1009,6 +1030,7 @@ public class FovSentinelSystem extends ScriptableSystem {
 				state.vehicle = this.GetVehicleKey(vehicle);
 				state.vehicleSpeed = AbsF(vehicle.GetCurrentSpeed()) * 3.6;
 			}
+			this.UpdateMirrorState(state);
 			state.situations = this.GetSituationKeys(state);
 		}
 		state.cameraOverride = this.m_enabled && IsDefined(this.m_fppCam) ? this.m_fppCam.GetCameraOverrideWeight() : -1.0;
@@ -1030,12 +1052,9 @@ public class FovSentinelSystem extends ScriptableSystem {
 			default:
 				showWidget = true;
 		}
-		showWidget = showWidget && this.m_config.widgetEnabled;
+		showWidget = showWidget && this.m_config.widgetEnabled && !this.IsWidgetHidden(state);
 		let showPanel = this.m_panelVisible;
 
-		if showWidget && this.IsWidgetHidden() {
-			showWidget = false;
-		}
 		if !showWidget && !showPanel {
 			this.m_hud.SetVisible(false, false);
 			return;
