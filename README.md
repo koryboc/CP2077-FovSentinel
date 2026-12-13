@@ -25,7 +25,7 @@ The HUD always shows the FOV of the camera you are looking through, on foot or i
 ![Padlock styles](docs/padlock_styles.png)
 
 **Info panel**
-- Lock state, lock owners, the current FOV, the requested FOV and the suppressed FOV (what the game would show without the lock), optionally each with its internal value, plus scene tier, workspot state and the weight of the FPP camera override that some scenes leave behind, all with three decimals. A requested FOV equal to the suppressed one is shown only once. Meant mainly for troubleshooting and development.
+- Lock state, lock owners, the current FOV, the requested FOV and the suppressed FOV (what the game would show without the lock), optionally each with its internal value, plus all active situations in order of priority, scene tier, workspot state, the weight of the FPP camera override that some scenes leave behind, combat, cover, drawn weapon (melee or ranged), body carrying, vehicle type and speed, hacking (scanner or quickhack menu), braindance and playing as Johnny, all with three decimals. A requested FOV equal to the suppressed one is shown only once. Meant mainly for troubleshooting and development.
 
 ## Usage
 

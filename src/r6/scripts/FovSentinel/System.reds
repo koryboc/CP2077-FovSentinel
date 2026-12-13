@@ -723,14 +723,144 @@ public class FovSentinelSystem extends ScriptableSystem {
 
 	private func IsInScene(player: ref<PlayerPuppet>) -> Bool = this.GetSceneTier(player) > 2;
 
+	private func GetPlayerStateMachine(player: ref<PlayerPuppet>) -> ref<IBlackboard> {
+		return GameInstance.GetBlackboardSystem(this.GetGameInstance()).GetLocalInstanced(player.GetEntityID(), GetAllBlackboardDefs().PlayerStateMachine);
+	}
+
 	private func GetSceneTier(player: ref<PlayerPuppet>) -> Int32 {
-		let psm = GameInstance.GetBlackboardSystem(this.GetGameInstance()).GetLocalInstanced(player.GetEntityID(), GetAllBlackboardDefs().PlayerStateMachine);
+		let psm = this.GetPlayerStateMachine(player);
 		return IsDefined(psm) ? psm.GetInt(GetAllBlackboardDefs().PlayerStateMachine.SceneTier) : 0;
 	}
 
 	private func IsInWorkspot(player: ref<PlayerPuppet>) -> Bool {
 		let workspots = GameInstance.GetWorkspotSystem(this.GetGameInstance());
 		return IsDefined(workspots) && workspots.IsActorInWorkspot(player);
+	}
+
+	private func IsInCombat(player: ref<PlayerPuppet>) -> Bool {
+		let psm = this.GetPlayerStateMachine(player);
+		return IsDefined(psm) && psm.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Combat) == EnumInt(gamePSMCombat.InCombat);
+	}
+
+	private func IsInCover(player: ref<PlayerPuppet>) -> Bool {
+		let psm = this.GetPlayerStateMachine(player);
+		return IsDefined(psm) && psm.GetBool(GetAllBlackboardDefs().PlayerStateMachine.UsingCover);
+	}
+
+	private func GetWeaponKey(player: ref<PlayerPuppet>) -> CName {
+		let weapon = GameObject.GetActiveWeapon(player);
+		if !IsDefined(weapon) {
+			return n"";
+		}
+		if weapon.IsMelee() {
+			return n"FovSentinel-Text-Melee";
+		}
+		return weapon.IsRanged() ? n"FovSentinel-Text-Ranged" : n"";
+	}
+
+	private func GetCarryingKey(player: ref<PlayerPuppet>) -> CName {
+		let psm = this.GetPlayerStateMachine(player);
+		if !IsDefined(psm) {
+			return n"";
+		}
+		let carrying: gamePSMBodyCarrying = IntEnum<gamePSMBodyCarrying>(psm.GetInt(GetAllBlackboardDefs().PlayerStateMachine.BodyCarrying));
+		switch carrying {
+			case gamePSMBodyCarrying.PickUp:
+				return n"FovSentinel-Text-Carry-PickUp";
+			case gamePSMBodyCarrying.Carry:
+				return n"FovSentinel-Text-Carry-Carry";
+			case gamePSMBodyCarrying.Dispose:
+				return n"FovSentinel-Text-Carry-Dispose";
+			case gamePSMBodyCarrying.Drop:
+				return n"FovSentinel-Text-Carry-Drop";
+			case gamePSMBodyCarrying.Aim:
+				return n"FovSentinel-Text-Carry-Aim";
+			case gamePSMBodyCarrying.Throw:
+				return n"FovSentinel-Text-Carry-Throw";
+			default:
+				return n"";
+		}
+	}
+
+	private func GetVehicleKey(vehicle: ref<VehicleObject>) -> CName {
+		switch vehicle.GetVehicleType() {
+			case gamedataVehicleType.Bike:
+				return n"FovSentinel-Text-Vehicle-Bike";
+			case gamedataVehicleType.Panzer:
+				return n"FovSentinel-Text-Vehicle-Tank";
+			default:
+				return n"FovSentinel-Text-Vehicle-Car";
+		}
+	}
+
+	private func GetHackingKey(player: ref<PlayerPuppet>) -> CName {
+		let quickSlots = GameInstance.GetBlackboardSystem(this.GetGameInstance()).Get(GetAllBlackboardDefs().UI_QuickSlotsData);
+		if IsDefined(quickSlots) && quickSlots.GetBool(GetAllBlackboardDefs().UI_QuickSlotsData.quickhackPanelOpen) {
+			return n"FovSentinel-Text-Hacking-Quickhack";
+		}
+		let psm = this.GetPlayerStateMachine(player);
+		if IsDefined(psm) && psm.GetInt(GetAllBlackboardDefs().PlayerStateMachine.Vision) == EnumInt(gamePSMVision.Focus) {
+			return n"FovSentinel-Text-Hacking-Scanner";
+		}
+		return n"";
+	}
+
+	private func IsInBraindance() -> Bool {
+		let braindance = GameInstance.GetBlackboardSystem(this.GetGameInstance()).Get(GetAllBlackboardDefs().Braindance);
+		return IsDefined(braindance) && braindance.GetBool(GetAllBlackboardDefs().Braindance.IsActive);
+	}
+
+	private func GetSituationKeys(state: ref<FovSentinelHudState>) -> array<CName> {
+		let keys: array<CName>;
+		if this.m_inPhotoMode {
+			ArrayPush(keys, n"FovSentinel-Situation-PhotoMode");
+		}
+		if this.m_inMenu {
+			ArrayPush(keys, n"FovSentinel-Situation-Menu");
+		}
+		if this.m_viewReleased || (this.m_fadeActive && !this.m_fadeLocking) {
+			let atTV = this.m_viewReleased ? this.m_viewReleasedAtTV : this.m_fadeAtTV;
+			ArrayPush(keys, atTV ? n"FovSentinel-Situation-TV" : n"FovSentinel-Situation-Mirror");
+		}
+		if state.inBraindance {
+			ArrayPush(keys, n"FovSentinel-Situation-Braindance");
+		}
+		if state.sceneTier > 2 {
+			ArrayPush(keys, n"FovSentinel-Situation-Scene");
+		}
+		if state.asJohnny {
+			ArrayPush(keys, n"FovSentinel-Situation-Johnny");
+		}
+		if IsNameValid(state.hacking) {
+			ArrayPush(keys, n"FovSentinel-Situation-Hacking");
+		}
+		if IsNameValid(state.carrying) {
+			ArrayPush(keys, n"FovSentinel-Situation-Carrying");
+		}
+		if state.inCover {
+			ArrayPush(keys, n"FovSentinel-Situation-Cover");
+		}
+		if Equals(state.weapon, n"FovSentinel-Text-Melee") {
+			ArrayPush(keys, n"FovSentinel-Situation-Melee");
+		} else if Equals(state.weapon, n"FovSentinel-Text-Ranged") {
+			ArrayPush(keys, n"FovSentinel-Situation-Ranged");
+		}
+		if state.inCombat {
+			ArrayPush(keys, n"FovSentinel-Situation-Combat");
+		}
+		if IsNameValid(state.vehicle) {
+			let tpp = this.IsTPP();
+			if Equals(state.vehicle, n"FovSentinel-Text-Vehicle-Bike") {
+				ArrayPush(keys, tpp ? n"FovSentinel-Situation-BikeTPP" : n"FovSentinel-Situation-BikeFPP");
+			} else {
+				ArrayPush(keys, tpp ? n"FovSentinel-Situation-CarTPP" : n"FovSentinel-Situation-CarFPP");
+			}
+		} else if state.inWorkspot {
+			ArrayPush(keys, n"FovSentinel-Situation-Workspot");
+		} else {
+			ArrayPush(keys, n"FovSentinel-Situation-OnFoot");
+		}
+		return keys;
 	}
 
 	private func IsHudHidden() -> Bool {
@@ -781,10 +911,24 @@ public class FovSentinelSystem extends ScriptableSystem {
 		state.requestedInternalFov = this.GetRequestedFOV(false);
 		state.suppressedFov = this.GetSuppressedFOV(true);
 		state.suppressedInternalFov = this.GetSuppressedFOV(false);
+		state.vehicleSpeed = -1.0;
 		let player = GetPlayer(this.GetGameInstance());
 		if IsDefined(player) {
 			state.sceneTier = this.GetSceneTier(player);
 			state.inWorkspot = this.IsInWorkspot(player);
+			state.inCombat = this.IsInCombat(player);
+			state.inCover = this.IsInCover(player);
+			state.weapon = this.GetWeaponKey(player);
+			state.carrying = this.GetCarryingKey(player);
+			state.hacking = this.GetHackingKey(player);
+			state.inBraindance = this.IsInBraindance();
+			state.asJohnny = player.IsJohnnyReplacer();
+			let vehicle = player.GetMountedVehicle();
+			if IsDefined(vehicle) {
+				state.vehicle = this.GetVehicleKey(vehicle);
+				state.vehicleSpeed = AbsF(vehicle.GetCurrentSpeed()) * 3.6;
+			}
+			state.situations = this.GetSituationKeys(state);
 		}
 		state.cameraOverride = this.m_enabled && IsDefined(this.m_fppCam) ? this.m_fppCam.GetCameraOverrideWeight() : -1.0;
 

@@ -4,6 +4,7 @@ public class FovSentinelHudState {
 	public let locked: Bool;
 	public let foreign: Bool;
 	public let owners: String;
+	public let situations: array<CName>;
 	public let displayFov: Float;
 	public let internalFov: Float;
 	public let requestedFov: Float;
@@ -13,6 +14,15 @@ public class FovSentinelHudState {
 	public let sceneTier: Int32;
 	public let inWorkspot: Bool;
 	public let cameraOverride: Float;
+	public let inCombat: Bool;
+	public let inCover: Bool;
+	public let weapon: CName;
+	public let carrying: CName;
+	public let vehicle: CName;
+	public let vehicleSpeed: Float;
+	public let hacking: CName;
+	public let inBraindance: Bool;
+	public let asJohnny: Bool;
 
 	public func HasFov() -> Bool = this.internalFov > 0.0;
 
@@ -158,19 +168,29 @@ public class FovSentinelHud {
 		let hasFov = state.HasFov();
 		this.SetText(this.m_values[0], state.locked ? (state.foreign ? GetLocalizedTextByKey(n"FovSentinel-Text-OnForeign") : GetLocalizedTextByKey(n"FovSentinel-Text-On")) : GetLocalizedTextByKey(n"FovSentinel-Text-Off"));
 		this.SetRow(1, state.locked, StrLen(state.owners) > 0 ? state.owners : GetLocalizedTextByKey(n"FovSentinel-Text-None"));
-		this.SetRow(2, hasFov, FloatToStringPrec(state.displayFov, 3));
+		this.SetRow(2, true, this.ListText(state.situations));
+		this.SetRow(3, hasFov, FloatToStringPrec(state.displayFov, 3));
 		let internal = this.m_config.panelShowInternal;
-		this.SetRow(3, hasFov && internal, FloatToStringPrec(state.internalFov, 3));
+		this.SetRow(4, hasFov && internal, FloatToStringPrec(state.internalFov, 3));
 		let showSuppressed = hasFov && state.suppressedInternalFov >= 0.0 && AbsF(state.suppressedInternalFov - state.internalFov) >= 0.0005;
 		let showRequested = hasFov && state.requestedInternalFov >= 0.0 && AbsF(state.requestedInternalFov - state.internalFov) >= 0.0005
 			&& !(showSuppressed && AbsF(state.requestedInternalFov - state.suppressedInternalFov) < 0.0005);
-		this.SetRow(4, showRequested, FloatToStringPrec(state.requestedFov, 3));
-		this.SetRow(5, showRequested && internal, FloatToStringPrec(state.requestedInternalFov, 3));
-		this.SetRow(6, showSuppressed, FloatToStringPrec(state.suppressedFov, 3));
-		this.SetRow(7, showSuppressed && internal, FloatToStringPrec(state.suppressedInternalFov, 3));
-		this.SetRow(8, true, IntToString(state.sceneTier));
-		this.SetRow(9, true, state.inWorkspot ? GetLocalizedTextByKey(n"FovSentinel-Text-Yes") : GetLocalizedTextByKey(n"FovSentinel-Text-No"));
-		this.SetRow(10, state.cameraOverride >= 0.0, FloatToStringPrec(state.cameraOverride, 3));
+		this.SetRow(5, showRequested, FloatToStringPrec(state.requestedFov, 3));
+		this.SetRow(6, showRequested && internal, FloatToStringPrec(state.requestedInternalFov, 3));
+		this.SetRow(7, showSuppressed, FloatToStringPrec(state.suppressedFov, 3));
+		this.SetRow(8, showSuppressed && internal, FloatToStringPrec(state.suppressedInternalFov, 3));
+		this.SetRow(9, true, IntToString(state.sceneTier));
+		this.SetRow(10, true, this.YesNo(state.inWorkspot));
+		this.SetRow(11, state.cameraOverride >= 0.0, FloatToStringPrec(state.cameraOverride, 3));
+		this.SetRow(12, true, this.YesNo(state.inCombat));
+		this.SetRow(13, true, this.YesNo(state.inCover));
+		this.SetRow(14, true, this.KeyText(state.weapon));
+		this.SetRow(15, true, this.KeyText(state.carrying));
+		this.SetRow(16, true, this.KeyText(state.vehicle));
+		this.SetRow(17, state.vehicleSpeed >= 0.0, FloatToStringPrec(state.vehicleSpeed, 1));
+		this.SetRow(18, true, this.KeyText(state.hacking));
+		this.SetRow(19, true, this.YesNo(state.inBraindance));
+		this.SetRow(20, true, this.YesNo(state.asJohnny));
 		this.ResizePanel();
 	}
 
@@ -203,6 +223,18 @@ public class FovSentinelHud {
 		this.m_padlock.SetTintColor(hdr);
 		this.m_widgetFov.SetTintColor(solid ? HDRColor(0.0, 0.0, 0.0, 1.0) : hdr);
 	}
+
+	private func KeyText(key: CName) -> String = IsNameValid(key) ? GetLocalizedTextByKey(key) : GetLocalizedTextByKey(n"FovSentinel-Text-None");
+
+	private func ListText(keys: array<CName>) -> String {
+		let text = "";
+		for key in keys {
+			text = StrLen(text) > 0 ? text + ", " + GetLocalizedTextByKey(key) : GetLocalizedTextByKey(key);
+		}
+		return StrLen(text) > 0 ? text : GetLocalizedTextByKey(n"FovSentinel-Text-None");
+	}
+
+	private func YesNo(value: Bool) -> String = GetLocalizedTextByKey(value ? n"FovSentinel-Text-Yes" : n"FovSentinel-Text-No");
 
 	private func SetRow(index: Int32, visible: Bool, value: String) -> Void {
 		this.m_labels[index].SetVisible(visible);
@@ -303,6 +335,7 @@ public class FovSentinelHud {
 		let names: array<String> = [
 			GetLocalizedTextByKey(n"FovSentinel-Label-LockState"),
 			GetLocalizedTextByKey(n"FovSentinel-Label-LockOwners"),
+			GetLocalizedTextByKey(n"FovSentinel-Label-Situation"),
 			GetLocalizedTextByKey(n"FovSentinel-Label-DisplayFov"),
 			GetLocalizedTextByKey(n"FovSentinel-Label-InternalFov"),
 			GetLocalizedTextByKey(n"FovSentinel-Label-RequestedDisplayFov"),
@@ -311,7 +344,16 @@ public class FovSentinelHud {
 			GetLocalizedTextByKey(n"FovSentinel-Label-SuppressedInternalFov"),
 			GetLocalizedTextByKey(n"FovSentinel-Label-SceneTier"),
 			GetLocalizedTextByKey(n"FovSentinel-Label-Workspot"),
-			GetLocalizedTextByKey(n"FovSentinel-Label-CameraOverride")
+			GetLocalizedTextByKey(n"FovSentinel-Label-CameraOverride"),
+			GetLocalizedTextByKey(n"FovSentinel-Label-Combat"),
+			GetLocalizedTextByKey(n"FovSentinel-Label-Cover"),
+			GetLocalizedTextByKey(n"FovSentinel-Label-Weapon"),
+			GetLocalizedTextByKey(n"FovSentinel-Label-Carrying"),
+			GetLocalizedTextByKey(n"FovSentinel-Label-Vehicle"),
+			GetLocalizedTextByKey(n"FovSentinel-Label-VehicleSpeed"),
+			GetLocalizedTextByKey(n"FovSentinel-Label-Hacking"),
+			GetLocalizedTextByKey(n"FovSentinel-Label-Braindance"),
+			GetLocalizedTextByKey(n"FovSentinel-Label-Johnny")
 		];
 		for name in names {
 			let label = this.NewText(n"label", 30, this.m_panelScale, labelColor, labels);
