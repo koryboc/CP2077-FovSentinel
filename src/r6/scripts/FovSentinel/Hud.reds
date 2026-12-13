@@ -11,6 +11,7 @@ public class FovSentinelHudState {
 	public let requestedInternalFov: Float;
 	public let suppressedFov: Float;
 	public let suppressedInternalFov: Float;
+	public let inScene: Bool;
 	public let sceneTier: Int32;
 	public let inWorkspot: Bool;
 	public let cameraOverride: Float;
@@ -179,18 +180,19 @@ public class FovSentinelHud {
 		this.SetRow(6, showRequested && internal, FloatToStringPrec(state.requestedInternalFov, 3));
 		this.SetRow(7, showSuppressed, FloatToStringPrec(state.suppressedFov, 3));
 		this.SetRow(8, showSuppressed && internal, FloatToStringPrec(state.suppressedInternalFov, 3));
-		this.SetRow(9, true, IntToString(state.sceneTier));
-		this.SetRow(10, true, this.YesNo(state.inWorkspot));
-		this.SetRow(11, state.cameraOverride >= 0.0, FloatToStringPrec(state.cameraOverride, 3));
-		this.SetRow(12, true, this.YesNo(state.inCombat));
-		this.SetRow(13, true, this.YesNo(state.inCover));
-		this.SetRow(14, true, this.KeyText(state.weapon));
-		this.SetRow(15, true, this.KeyText(state.carrying));
-		this.SetRow(16, true, this.KeyText(state.vehicle));
-		this.SetRow(17, state.vehicleSpeed >= 0.0, FloatToStringPrec(state.vehicleSpeed, 1));
-		this.SetRow(18, true, this.KeyText(state.hacking));
-		this.SetRow(19, true, this.YesNo(state.inBraindance));
-		this.SetRow(20, true, this.YesNo(state.asJohnny));
+		this.SetRow(9, true, this.YesNo(state.inScene));
+		this.SetRow(10, true, IntToString(state.sceneTier));
+		this.SetRow(11, true, this.YesNo(state.inWorkspot));
+		this.SetRow(12, state.cameraOverride >= 0.0, FloatToStringPrec(state.cameraOverride, 3));
+		this.SetRow(13, true, this.YesNo(state.inCombat));
+		this.SetRow(14, true, this.YesNo(state.inCover));
+		this.SetRow(15, true, this.KeyText(state.weapon));
+		this.SetRow(16, true, this.KeyText(state.carrying));
+		this.SetRow(17, true, this.KeyText(state.vehicle));
+		this.SetRow(18, state.vehicleSpeed >= 0.0, FloatToStringPrec(state.vehicleSpeed, 1));
+		this.SetRow(19, true, this.KeyText(state.hacking));
+		this.SetRow(20, true, this.YesNo(state.inBraindance));
+		this.SetRow(21, true, this.YesNo(state.asJohnny));
 		this.ResizePanel();
 	}
 
@@ -342,6 +344,7 @@ public class FovSentinelHud {
 			GetLocalizedTextByKey(n"FovSentinel-Label-RequestedInternalFov"),
 			GetLocalizedTextByKey(n"FovSentinel-Label-SuppressedDisplayFov"),
 			GetLocalizedTextByKey(n"FovSentinel-Label-SuppressedInternalFov"),
+			GetLocalizedTextByKey(n"FovSentinel-Label-InScene"),
 			GetLocalizedTextByKey(n"FovSentinel-Label-SceneTier"),
 			GetLocalizedTextByKey(n"FovSentinel-Label-Workspot"),
 			GetLocalizedTextByKey(n"FovSentinel-Label-CameraOverride"),

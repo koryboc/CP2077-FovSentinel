@@ -905,7 +905,7 @@ public class FovSentinelSystem extends ScriptableSystem {
 		if state.inBraindance {
 			ArrayPush(keys, n"FovSentinel-Situation-Braindance");
 		}
-		if state.sceneTier > 2 {
+		if state.inScene {
 			ArrayPush(keys, n"FovSentinel-Situation-Scene");
 		}
 		if state.asJohnny {
@@ -995,6 +995,7 @@ public class FovSentinelSystem extends ScriptableSystem {
 		let player = GetPlayer(this.GetGameInstance());
 		if IsDefined(player) {
 			state.sceneTier = this.GetSceneTier(player);
+			state.inScene = this.IsInScene(player);
 			state.inWorkspot = this.IsInWorkspot(player);
 			state.inCombat = this.IsInCombat(player);
 			state.inCover = this.IsInCover(player);

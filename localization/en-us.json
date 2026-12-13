@@ -148,6 +148,7 @@
   "FovSentinel-Label-RequestedInternalFov": "Requested Internal FOV",
   "FovSentinel-Label-SuppressedDisplayFov": "Suppressed FOV",
   "FovSentinel-Label-SuppressedInternalFov": "Suppressed Internal FOV",
+  "FovSentinel-Label-InScene": "In Scene",
   "FovSentinel-Label-SceneTier": "Scene Tier",
   "FovSentinel-Label-Workspot": "Workspot",
   "FovSentinel-Label-CameraOverride": "FPP Camera Override",
