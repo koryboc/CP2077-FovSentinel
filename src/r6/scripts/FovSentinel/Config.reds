@@ -399,6 +399,13 @@ public class FovSentinelConfig {
 	@runtimeProperty("ModSettings.mod", "FovSentinel-Mod")
 	@runtimeProperty("ModSettings.category", "FovSentinel-Category-Automation")
 	@runtimeProperty("ModSettings.category.order", "5")
+	@runtimeProperty("ModSettings.displayName", "FovSentinel-Setting-smoothViewTransitions")
+	@runtimeProperty("ModSettings.description", "FovSentinel-Setting-smoothViewTransitions-Description")
+	public let smoothViewTransitions: Bool = true;
+
+	@runtimeProperty("ModSettings.mod", "FovSentinel-Mod")
+	@runtimeProperty("ModSettings.category", "FovSentinel-Category-Automation")
+	@runtimeProperty("ModSettings.category.order", "5")
 	@runtimeProperty("ModSettings.displayName", "FovSentinel-Setting-autoUnlockInTPP")
 	@runtimeProperty("ModSettings.description", "FovSentinel-Setting-autoUnlockInTPP-Description")
 	public let autoUnlockInTPP: Bool = true;

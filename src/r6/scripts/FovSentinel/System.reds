@@ -8,6 +8,16 @@ public class FovSentinelTick extends DelayCallback {
 	}
 }
 
+public class FovSentinelFadeTick extends DelayCallback {
+	public let m_system: wref<FovSentinelSystem>;
+
+	public func Call() -> Void {
+		if IsDefined(this.m_system) {
+			this.m_system.OnFadeTick();
+		}
+	}
+}
+
 public class FovSentinelService extends ScriptableService {
 	private persistent let m_lastLocked: Bool;
 
@@ -34,6 +44,7 @@ public class FovSentinelSystem extends ScriptableSystem {
 	private let m_hudWaitTicks: Int32;
 	private let m_minimapAttached: Bool;
 	private let m_tick: ref<FovSentinelTick>;
+	private let m_fadeTick: ref<FovSentinelFadeTick>;
 	private let m_running: Bool;
 	private let m_scheduled: Bool;
 	private let m_startupTicks: Int32;
@@ -55,6 +66,13 @@ public class FovSentinelSystem extends ScriptableSystem {
 	private let m_viewReleasedAtTV: Bool;
 	private let m_viewHandled: Bool;
 	private let m_viewSeen: Bool;
+	private let m_afterViewTicks: Int32;
+	private let m_fadeActive: Bool;
+	private let m_fadeAtTV: Bool;
+	private let m_fadeLocking: Bool;
+	private let m_fadeStart: Float;
+	private let m_fadeTarget: Float;
+	private let m_fadeBegin: Float;
 
 	public static func Get(game: GameInstance) -> ref<FovSentinelSystem> {
 		let container = GameInstance.GetScriptableSystemsContainer(game);
@@ -69,6 +87,8 @@ public class FovSentinelSystem extends ScriptableSystem {
 		this.m_hud = new FovSentinelHud();
 		this.m_tick = new FovSentinelTick();
 		this.m_tick.m_system = this;
+		this.m_fadeTick = new FovSentinelFadeTick();
+		this.m_fadeTick.m_system = this;
 
 		this.m_enabled = FovControl.IsPatchingAllowed();
 		if !this.m_enabled {
@@ -85,6 +105,7 @@ public class FovSentinelSystem extends ScriptableSystem {
 
 	private func OnDetach() -> Void {
 		this.m_running = false;
+		this.m_fadeActive = false;
 		this.m_hud.Detach();
 	}
 
@@ -157,6 +178,7 @@ public class FovSentinelSystem extends ScriptableSystem {
 			this.m_photoModeListener = null;
 		}
 		this.m_running = false;
+		this.m_fadeActive = false;
 		this.m_minimapAttached = false;
 		this.m_hud.Detach();
 	}
@@ -175,6 +197,9 @@ public class FovSentinelSystem extends ScriptableSystem {
 		}
 
 		let name = ListenerAction.GetName(action);
+		if NotEquals(name, n"FovSentinel_PanelToggle") {
+			this.StopFade(true);
+		}
 		if Equals(name, n"FovSentinel_LockToggle") {
 			let locked = this.ToggleLock();
 			this.Alert(locked ? this.LockedMessage() : GetLocalizedTextByKey(n"FovSentinel-Message-Unlocked"), locked);
@@ -215,6 +240,7 @@ public class FovSentinelSystem extends ScriptableSystem {
 			return;
 		}
 		if this.m_inMenu || this.m_inPhotoMode {
+			this.StopFade(false);
 			if this.m_owner.HoldsLock() {
 				this.m_suspended = this.Unlock();
 			}
@@ -329,12 +355,19 @@ public class FovSentinelSystem extends ScriptableSystem {
 		if this.m_owner.HoldsLock() {
 			return true;
 		}
-		if !this.m_owner.Lock() {
-			this.Error(GetLocalizedTextByKey(n"FovSentinel-Log-LockFailed"));
+		if !this.TakeLock() {
 			return false;
 		}
 		this.ForceSettingsFOV();
 		return true;
+	}
+
+	private func TakeLock() -> Bool {
+		if this.m_owner.Lock() {
+			return true;
+		}
+		this.Error(GetLocalizedTextByKey(n"FovSentinel-Log-LockFailed"));
+		return false;
 	}
 
 	public func Unlock() -> Bool {
@@ -413,7 +446,6 @@ public class FovSentinelSystem extends ScriptableSystem {
 	}
 
 	private func RunAutomation() -> Void {
-		let config = this.m_config;
 		let game = this.GetGameInstance();
 		let player = GetPlayer(game);
 		if !IsDefined(player) {
@@ -421,21 +453,37 @@ public class FovSentinelSystem extends ScriptableSystem {
 		}
 
 		let inScene = this.IsInScene(player);
+		let inVehicle = VehicleComponent.IsMountedToVehicle(game, player);
+		let onFoot = !inVehicle && !inScene && !this.IsInWorkspot(player);
+		let tpp = this.IsTPP();
+
+		this.RunSceneAutomation(inScene);
+		this.RunViewAutomation(player, inScene);
+		this.RunVehicleAutomation(inVehicle, tpp);
+		this.RunOnFootAutomation(onFoot);
+		this.ApplyChangedAutomation(inScene, inVehicle, tpp, onFoot);
+	}
+
+	private func RunSceneAutomation(inScene: Bool) -> Void {
+		let config = this.m_config;
 		if NotEquals(inScene, this.m_wasInScene) {
 			this.m_wasInScene = inScene;
 			if inScene && config.autoLockInScenes && !this.m_owner.HoldsLock() {
-				this.m_sceneLocked = this.Lock();
+				this.m_sceneLocked = this.m_afterViewTicks > 0 ? this.LockFaded() : this.Lock();
+				this.m_afterViewTicks = 0;
 			} else if !inScene {
 				this.m_viewHandled = false;
+				this.StopFade(true);
 				if config.resetSceneOverride {
 					this.ResetSceneOverride();
 				}
 				if this.m_viewReleased {
 					this.m_viewReleased = false;
+					this.m_afterViewTicks = 20;
 					if this.m_sceneLocked {
 						this.m_sceneLocked = false;
 					} else {
-						this.Lock();
+						this.LockFaded();
 					}
 				} else if this.m_sceneLocked {
 					this.m_sceneLocked = false;
@@ -444,20 +492,28 @@ public class FovSentinelSystem extends ScriptableSystem {
 			}
 		}
 
-		if inScene && !this.m_viewHandled && this.IsCloseUpViewFOV(this.GetSuppressedFOV(false)) {
+		if !inScene && this.m_afterViewTicks > 0 {
+			this.m_afterViewTicks -= 1;
+		}
+	}
+
+	private func RunViewAutomation(player: ref<PlayerPuppet>, inScene: Bool) -> Void {
+		if !inScene {
+			return;
+		}
+
+		if !this.m_viewHandled && this.IsCloseUpViewFOV(this.GetSuppressedFOV(false)) {
 			let atTV = this.IsInWorkspot(player);
-			let enabled = atTV ? config.autoUnlockAtTV : config.autoUnlockAtMirrors;
+			let enabled = atTV ? this.m_config.autoUnlockAtTV : this.m_config.autoUnlockAtMirrors;
 			if enabled {
 				this.m_viewHandled = true;
 				if this.m_owner.HoldsLock() {
-					this.m_viewReleased = this.Unlock();
-					this.m_viewReleasedAtTV = atTV;
-					this.m_viewSeen = false;
+					this.StartViewFade(atTV);
 				}
 			}
 		}
 
-		if inScene && this.m_viewReleased {
+		if this.m_viewReleased {
 			let fov = this.IsLocked() ? this.GetSuppressedFOV(false) : this.GetShownFOV(false);
 			if this.IsCloseUpViewFOV(fov) {
 				this.m_viewSeen = true;
@@ -465,15 +521,13 @@ public class FovSentinelSystem extends ScriptableSystem {
 				this.m_viewReleased = false;
 				this.m_viewSeen = false;
 				this.m_viewHandled = false;
-				this.Lock();
+				this.LockFaded();
 			}
 		}
+	}
 
-		let mounted = VehicleComponent.IsMountedToVehicle(game, player);
-		let onFoot = !mounted && !inScene && !this.IsInWorkspot(player);
-		let tpp = this.IsTPP();
-
-		let inVehicle = mounted;
+	private func RunVehicleAutomation(inVehicle: Bool, tpp: Bool) -> Void {
+		let config = this.m_config;
 		if NotEquals(inVehicle, this.m_wasInVehicle) {
 			this.m_wasInVehicle = inVehicle;
 			if inVehicle && config.autoLockInVehicle && !this.m_owner.HoldsLock() {
@@ -492,17 +546,17 @@ public class FovSentinelSystem extends ScriptableSystem {
 				this.Lock();
 			}
 		}
+	}
 
+	private func RunOnFootAutomation(onFoot: Bool) -> Void {
 		if NotEquals(onFoot, this.m_wasOnFoot) {
 			this.m_wasOnFoot = onFoot;
-			if onFoot && config.autoLockOnFoot {
+			if onFoot && this.m_config.autoLockOnFoot {
 				this.Lock();
-			} else if onFoot && config.autoSetFovOnFoot {
+			} else if onFoot && this.m_config.autoSetFovOnFoot {
 				this.ForceSettingsFOV();
 			}
 		}
-
-		this.ApplyChangedAutomation(inScene, inVehicle, tpp, onFoot);
 	}
 
 	private func ApplyChangedAutomation(inScene: Bool, inVehicle: Bool, tpp: Bool, onFoot: Bool) -> Void {
@@ -552,6 +606,91 @@ public class FovSentinelSystem extends ScriptableSystem {
 		this.m_tppReleased = false;
 		this.m_vehicleLocked = false;
 		this.m_viewReleased = false;
+		this.m_afterViewTicks = 0;
+	}
+
+	private func StartViewFade(atTV: Bool) -> Void {
+		let start = this.GetShownFOV(false);
+		let target = this.GetSuppressedFOV(false);
+		if !this.StartFade(start, target, false) {
+			this.ReleaseView(atTV);
+			return;
+		}
+		this.m_fadeAtTV = atTV;
+	}
+
+	private func ReleaseView(atTV: Bool) -> Void {
+		this.m_viewReleased = this.Unlock();
+		this.m_viewReleasedAtTV = atTV;
+		this.m_viewSeen = false;
+	}
+
+	private func LockFaded() -> Bool {
+		if !this.m_enabled || this.m_owner.HoldsLock() {
+			return this.Lock();
+		}
+		if !this.TakeLock() {
+			return false;
+		}
+		let settings = this.GetSettingsFOV();
+		let target = settings > 0.0 ? FovControl.ConvertFormat(Cast<Float>(FovSentinelRound(settings)), true) : -1.0;
+		if !this.StartFade(this.GetShownFOV(false), target, true) {
+			this.ForceSettingsFOV();
+		}
+		return true;
+	}
+
+	private func StartFade(start: Float, target: Float, locking: Bool) -> Bool {
+		let delaySystem = GameInstance.GetDelaySystem(this.GetGameInstance());
+		if !this.m_config.smoothViewTransitions || start <= 0.0 || target <= 0.0 || !IsDefined(delaySystem) {
+			return false;
+		}
+		this.m_fadeActive = true;
+		this.m_fadeLocking = locking;
+		this.m_fadeStart = start;
+		this.m_fadeTarget = target;
+		this.m_fadeBegin = EngineTime.ToFloat(GameInstance.GetSimTime(this.GetGameInstance()));
+		delaySystem.DelayCallback(this.m_fadeTick, 0.01, false);
+		return true;
+	}
+
+	public func OnFadeTick() -> Void {
+		if !this.m_fadeActive {
+			return;
+		}
+		let elapsed = EngineTime.ToFloat(GameInstance.GetSimTime(this.GetGameInstance())) - this.m_fadeBegin;
+		let t = MinF(1.0, MaxF(0.0, elapsed / (this.m_fadeLocking ? 1.5 : 0.5)));
+		if !this.m_fadeLocking {
+			let target = this.GetSuppressedFOV(false);
+			if target > 0.0 {
+				this.m_fadeTarget = target;
+			}
+		}
+		let cam = this.GetCam();
+		if IsDefined(cam) {
+			let eased = this.m_fadeLocking ? t * t * (3.0 - 2.0 * t) : 1.0 - PowF(1.0 - t, 3.0);
+			cam.ForceFOV(this.m_fadeStart + (this.m_fadeTarget - this.m_fadeStart) * eased);
+		}
+		if t >= 1.0 {
+			this.m_fadeActive = false;
+			if this.m_fadeLocking {
+				this.ForceSettingsFOV();
+			} else {
+				this.ReleaseView(this.m_fadeAtTV);
+			}
+			return;
+		}
+		GameInstance.GetDelaySystem(this.GetGameInstance()).DelayCallback(this.m_fadeTick, 0.01, false);
+	}
+
+	private func StopFade(restore: Bool) -> Void {
+		if !this.m_fadeActive {
+			return;
+		}
+		this.m_fadeActive = false;
+		if restore && this.m_owner.HoldsLock() {
+			this.ForceSettingsFOV();
+		}
 	}
 
 	private func LockInVehicle(tpp: Bool) -> Void {

@@ -51,7 +51,7 @@ Settings > Mods > FOV Sentinel:
 - **Colors**: locked, unlocked, locked by another mod, requested FOV.
 - **Info Panel**: show, show internal FOV (off by default), position, horizontal and vertical distance, size offset, opacity.
 - **Hide HUD**: in photo mode, in scenes (both on by default), in vehicles, in vehicle third-person.
-- **Automation (Experimental)**: lock after loading (off, always, restore last state), lock on foot, set your settings FOV on foot without locking, lock in vehicle, lock in scenes with your settings FOV, clear the scene FOV when a scene ends (fixes scenes whose FOV the game keeps until the next load), unlock at mirrors, unlock while watching TV, unlock in vehicle third-person and lock again in first-person, exclusive lock control (highest priority over the FOV lock). Enabled by default: set FOV on foot, lock in vehicle, lock in scenes, clear scene FOV on exit, unlock at mirrors, unlock in vehicle third-person.
+- **Automation (Experimental)**: lock after loading (off, always, restore last state), lock on foot, set your settings FOV on foot without locking, lock in vehicle, lock in scenes with your settings FOV, clear the scene FOV when a scene ends (fixes scenes whose FOV the game keeps until the next load), unlock at mirrors, unlock while watching TV, smooth FOV transitions for mirror and TV, unlock in vehicle third-person and lock again in first-person, exclusive lock control (highest priority over the FOV lock). Enabled by default: set FOV on foot, lock in vehicle, lock in scenes, clear scene FOV on exit, unlock at mirrors, smooth mirror and TV transitions, unlock in vehicle third-person.
 - **Notifications**: on-screen alerts, error messages.
 
 ## Requirements

@@ -112,6 +112,8 @@
   "FovSentinel-Setting-autoUnlockAtMirrors-Description": "Releases this mod's lock when you look into a mirror and locks again with your settings FOV once you step away. Only acts if the lock was active before.",
   "FovSentinel-Setting-autoUnlockAtTV": "Unlock While Watching TV",
   "FovSentinel-Setting-autoUnlockAtTV-Description": "Releases this mod's lock while you watch TV and locks again with your settings FOV once the TV is switched off or you get up. Only acts if the lock was active before.",
+  "FovSentinel-Setting-smoothViewTransitions": "Smooth Mirror And TV Transitions",
+  "FovSentinel-Setting-smoothViewTransitions-Description": "Blends the FOV gently into mirror and TV views and back to your settings FOV afterwards instead of switching at once.",
   "FovSentinel-Setting-autoUnlockInTPP": "Unlock In Vehicle Third-Person",
   "FovSentinel-Setting-autoUnlockInTPP-Description": "Releases this mod's lock when the vehicle third-person camera starts and locks again with your settings FOV once a first-person view returns. Only acts if the lock was active before.",
   "FovSentinel-Setting-exclusiveLockControl": "Exclusive Lock Control",
