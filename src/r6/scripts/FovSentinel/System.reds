@@ -57,11 +57,9 @@ public class FovSentinelSystem extends ScriptableSystem {
 	private let m_photoModeListener: ref<CallbackHandle>;
 	private let m_wasOnFoot: Bool;
 	private let m_wasInScene: Bool;
-	private let m_wasTPP: Bool;
-	private let m_wasInVehicle: Bool;
 	private let m_sceneLocked: Bool;
-	private let m_vehicleLocked: Bool;
-	private let m_tppReleased: Bool;
+	private let m_wasLockWanted: Bool;
+	private let m_situationLocked: Bool;
 	private let m_viewReleased: Bool;
 	private let m_viewReleasedAtTV: Bool;
 	private let m_viewHandled: Bool;
@@ -149,8 +147,7 @@ public class FovSentinelSystem extends ScriptableSystem {
 		this.m_startupTicks = 10;
 		this.m_wasOnFoot = false;
 		this.m_wasInScene = false;
-		this.m_wasTPP = false;
-		this.m_wasInVehicle = false;
+		this.m_wasLockWanted = false;
 		this.m_viewHandled = false;
 		this.m_atMirror = false;
 		this.m_automationConfig = this.m_config;
@@ -351,10 +348,6 @@ public class FovSentinelSystem extends ScriptableSystem {
 
 		let min = Cast<Float>(this.m_config.settingsRangeMin);
 		let max = Cast<Float>(this.m_config.settingsRangeMax);
-		if min >= max {
-			this.Error(GetLocalizedTextByKey(n"FovSentinel-Log-RangeInvalid"));
-			return;
-		}
 		if AbsF(FovControl.GetSettingsFOVMin() - min) < 0.01 && AbsF(FovControl.GetSettingsFOVMax() - max) < 0.01 {
 			return;
 		}
@@ -537,13 +530,12 @@ public class FovSentinelSystem extends ScriptableSystem {
 		let inScene = this.IsInScene(player);
 		let inVehicle = VehicleComponent.IsMountedToVehicle(game, player);
 		let onFoot = !inVehicle && !inScene && !this.IsInWorkspot(player);
-		let tpp = this.IsTPP();
 
 		this.RunSceneAutomation(inScene);
 		this.RunViewAutomation(player, inScene);
-		this.RunVehicleAutomation(inVehicle, tpp);
+		this.RunSituationAutomation(player);
 		this.RunOnFootAutomation(onFoot);
-		this.ApplyChangedAutomation(inScene, inVehicle, tpp, onFoot);
+		this.ApplyChangedAutomation(inScene, onFoot);
 	}
 
 	private func RunSceneAutomation(inScene: Bool) -> Void {
@@ -608,26 +600,46 @@ public class FovSentinelSystem extends ScriptableSystem {
 		}
 	}
 
-	private func RunVehicleAutomation(inVehicle: Bool, tpp: Bool) -> Void {
-		let config = this.m_config;
-		if NotEquals(inVehicle, this.m_wasInVehicle) {
-			this.m_wasInVehicle = inVehicle;
-			if inVehicle && config.autoLockInVehicle && !this.m_owner.HoldsLock() {
-				this.LockInVehicle(tpp);
-			} else if !inVehicle && this.m_vehicleLocked {
-				this.ReleaseVehicleLock();
-			}
+	private func RunSituationAutomation(player: ref<PlayerPuppet>) -> Void {
+		let wanted = this.IsSituationLockWanted(player);
+		if Equals(wanted, this.m_wasLockWanted) {
+			return;
 		}
 
-		if NotEquals(tpp, this.m_wasTPP) {
-			this.m_wasTPP = tpp;
-			if tpp && config.autoUnlockInTPP && this.m_owner.HoldsLock() {
-				this.m_tppReleased = this.Unlock();
-			} else if !tpp && this.m_tppReleased {
-				this.m_tppReleased = false;
-				this.Lock();
-			}
+		this.m_wasLockWanted = wanted;
+		if wanted && !this.m_owner.HoldsLock() {
+			this.m_situationLocked = this.Lock();
+		} else if !wanted && this.m_situationLocked {
+			this.m_situationLocked = false;
+			this.Unlock();
 		}
+	}
+
+	private func IsSituationLockWanted(player: ref<PlayerPuppet>) -> Bool {
+		let config = this.m_config;
+		let weapon = this.GetWeaponKey(player);
+		return (config.autoLockInCover && this.IsInCover(player))
+			|| (config.autoLockWhileCarrying && IsNameValid(this.GetCarryingKey(player)))
+			|| (config.autoLockWithMelee && Equals(weapon, n"FovSentinel-Text-Melee"))
+			|| (config.autoLockWithRanged && Equals(weapon, n"FovSentinel-Text-Ranged"))
+			|| (config.autoLockInCombat && this.IsInCombat(player))
+			|| (config.autoLockWhileHacking && IsNameValid(this.GetHackingKey(player)))
+			|| this.IsVehicleLockWanted(player)
+			|| (config.autoLockAsJohnny && player.IsJohnnyReplacer());
+	}
+
+	private func IsVehicleLockWanted(player: ref<PlayerPuppet>) -> Bool {
+		let vehicle = player.GetMountedVehicle();
+		if !IsDefined(vehicle) {
+			return false;
+		}
+
+		let config = this.m_config;
+		let tpp = this.IsTPP();
+		if Equals(vehicle.GetVehicleType(), gamedataVehicleType.Bike) {
+			return tpp ? config.autoLockOnBikeTPP : config.autoLockOnBikeFPP;
+		}
+		return tpp ? config.autoLockInCarTPP : config.autoLockInCarFPP;
 	}
 
 	private func RunOnFootAutomation(onFoot: Bool) -> Void {
@@ -641,7 +653,7 @@ public class FovSentinelSystem extends ScriptableSystem {
 		}
 	}
 
-	private func ApplyChangedAutomation(inScene: Bool, inVehicle: Bool, tpp: Bool, onFoot: Bool) -> Void {
+	private func ApplyChangedAutomation(inScene: Bool, onFoot: Bool) -> Void {
 		let before = this.m_automationConfig;
 		let config = this.m_config;
 		this.m_automationConfig = config;
@@ -656,23 +668,10 @@ public class FovSentinelSystem extends ScriptableSystem {
 			this.Unlock();
 		}
 
-		if !before.autoLockInVehicle && config.autoLockInVehicle && inVehicle && !this.m_owner.HoldsLock() {
-			this.LockInVehicle(tpp);
-		} else if before.autoLockInVehicle && !config.autoLockInVehicle && this.m_vehicleLocked {
-			this.ReleaseVehicleLock();
-		}
-
 		let mirrorOff = before.autoUnlockAtMirrors && !config.autoUnlockAtMirrors && !this.m_viewReleasedAtTV;
 		let tvOff = before.autoUnlockAtTV && !config.autoUnlockAtTV && this.m_viewReleasedAtTV;
 		if (mirrorOff || tvOff) && this.m_viewReleased {
 			this.m_viewReleased = false;
-			this.Lock();
-		}
-
-		if !before.autoUnlockInTPP && config.autoUnlockInTPP && tpp && this.m_owner.HoldsLock() {
-			this.m_tppReleased = this.Unlock();
-		} else if before.autoUnlockInTPP && !config.autoUnlockInTPP && this.m_tppReleased {
-			this.m_tppReleased = false;
 			this.Lock();
 		}
 
@@ -685,8 +684,7 @@ public class FovSentinelSystem extends ScriptableSystem {
 
 	private func ResetAutomation() -> Void {
 		this.m_sceneLocked = false;
-		this.m_tppReleased = false;
-		this.m_vehicleLocked = false;
+		this.m_situationLocked = false;
 		this.m_viewReleased = false;
 		this.m_afterViewTicks = 0;
 	}
@@ -772,24 +770,6 @@ public class FovSentinelSystem extends ScriptableSystem {
 		this.m_fadeActive = false;
 		if restore && this.m_owner.HoldsLock() {
 			this.ForceSettingsFOV();
-		}
-	}
-
-	private func LockInVehicle(tpp: Bool) -> Void {
-		if tpp && this.m_config.autoUnlockInTPP {
-			this.m_vehicleLocked = true;
-			this.m_tppReleased = true;
-		} else {
-			this.m_vehicleLocked = this.Lock();
-		}
-	}
-
-	private func ReleaseVehicleLock() -> Void {
-		this.m_vehicleLocked = false;
-		if this.m_tppReleased {
-			this.m_tppReleased = false;
-		} else {
-			this.Unlock();
 		}
 	}
 
