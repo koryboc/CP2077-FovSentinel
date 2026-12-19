@@ -95,7 +95,7 @@
   "FovSentinel-Setting-panelOpacity-Description": "Opacity of the info panel in percent.",
   "FovSentinel-Category-HideWidget": "Hide Widget",
   "FovSentinel-Setting-hideInScenes": "In Scenes",
-  "FovSentinel-Setting-hideInScenes-Description": "Hides the widget during story and interaction scenes.",
+  "FovSentinel-Setting-hideInScenes-Description": "Hides the widget during story scenes, interaction scenes and braindances.",
   "FovSentinel-Setting-hideAtMirrors": "At Mirrors",
   "FovSentinel-Setting-hideAtMirrors-Description": "Hides the widget while looking into a mirror.",
   "FovSentinel-Setting-hideAtScreens": "At Screens",

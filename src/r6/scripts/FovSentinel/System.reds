@@ -52,9 +52,11 @@ public class FovSentinelSystem extends ScriptableSystem {
 	private let m_lastRequested: Float;
 	private let m_inMenu: Bool;
 	private let m_inPhotoMode: Bool;
+	private let m_inBraindance: Bool;
 	private let m_suspended: Bool;
 	private let m_menuListener: ref<CallbackHandle>;
 	private let m_photoModeListener: ref<CallbackHandle>;
+	private let m_braindanceListener: ref<CallbackHandle>;
 	private let m_wasOnFoot: Bool;
 	private let m_wasInScene: Bool;
 	private let m_sceneLocked: Bool;
@@ -138,6 +140,10 @@ public class FovSentinelSystem extends ScriptableSystem {
 		if IsDefined(photoMode) && !IsDefined(this.m_photoModeListener) {
 			this.m_photoModeListener = photoMode.RegisterListenerBool(GetAllBlackboardDefs().PhotoMode.IsActive, this, n"OnPhotoModeChanged");
 		}
+		let braindance = blackboards.Get(GetAllBlackboardDefs().Braindance);
+		if IsDefined(braindance) && !IsDefined(this.m_braindanceListener) {
+			this.m_braindanceListener = braindance.RegisterListenerBool(GetAllBlackboardDefs().Braindance.IsActive, this, n"OnBraindanceChanged");
+		}
 
 		this.m_lastRequested = -1.0;
 		this.m_hudFadeIn = true;
@@ -153,6 +159,7 @@ public class FovSentinelSystem extends ScriptableSystem {
 		this.m_automationConfig = this.m_config;
 		this.m_inMenu = false;
 		this.m_inPhotoMode = false;
+		this.m_inBraindance = this.IsInBraindance();
 		this.m_suspended = false;
 		this.ResetAutomation();
 		this.m_running = true;
@@ -179,6 +186,13 @@ public class FovSentinelSystem extends ScriptableSystem {
 				photoMode.UnregisterListenerBool(GetAllBlackboardDefs().PhotoMode.IsActive, this.m_photoModeListener);
 			}
 			this.m_photoModeListener = null;
+		}
+		if IsDefined(this.m_braindanceListener) {
+			let braindance = blackboards.Get(GetAllBlackboardDefs().Braindance);
+			if IsDefined(braindance) {
+				braindance.UnregisterListenerBool(GetAllBlackboardDefs().Braindance.IsActive, this.m_braindanceListener);
+			}
+			this.m_braindanceListener = null;
 		}
 		this.m_running = false;
 		this.m_fadeActive = false;
@@ -238,11 +252,22 @@ public class FovSentinelSystem extends ScriptableSystem {
 		return false;
 	}
 
+	protected cb func OnBraindanceChanged(active: Bool) -> Bool {
+		this.m_inBraindance = active;
+		if !active {
+			this.m_wasOnFoot = false;
+		}
+		this.UpdateSuspension();
+		return false;
+	}
+
+	private func ShouldSuspend() -> Bool = this.m_inMenu || this.m_inPhotoMode || this.m_inBraindance;
+
 	private func UpdateSuspension() -> Void {
 		if !this.m_enabled {
 			return;
 		}
-		if this.m_inMenu || this.m_inPhotoMode {
+		if this.ShouldSuspend() {
 			this.StopFade(false);
 			if this.m_owner.HoldsLock() {
 				this.m_suspended = this.Unlock();
@@ -481,7 +506,7 @@ public class FovSentinelSystem extends ScriptableSystem {
 		if !this.m_running {
 			return;
 		}
-		if this.RunStartup() && !this.m_inMenu && !this.m_inPhotoMode {
+		if this.RunStartup() && !this.ShouldSuspend() {
 			this.RunAutomation();
 		}
 		this.UpdateHud();
@@ -950,6 +975,7 @@ public class FovSentinelSystem extends ScriptableSystem {
 
 		let config = this.m_config;
 		return this.HidesWidgetIn(config.hideInScenes, state, n"FovSentinel-Situation-Scene")
+			|| this.HidesWidgetIn(config.hideInScenes, state, n"FovSentinel-Situation-Braindance")
 			|| this.HidesWidgetIn(config.hideAtMirrors, state, n"FovSentinel-Situation-Mirror")
 			|| this.HidesWidgetIn(config.hideAtScreens, state, n"FovSentinel-Situation-Screen")
 			|| this.HidesWidgetIn(config.hideOnFoot, state, n"FovSentinel-Situation-OnFoot")
