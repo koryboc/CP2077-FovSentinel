@@ -25,7 +25,7 @@ The HUD always shows the FOV of the camera you are looking through, on foot or i
 ![Padlock styles](docs/padlock_styles.png)
 
 **Info panel**
-- Lock state, lock owners, the current FOV, the requested FOV and the suppressed FOV (what the game would show without the lock), optionally each with its internal value, plus all active situations in order of priority, scene tier, workspot state, the weight of the FPP camera override that some scenes leave behind, combat, cover, drawn weapon (melee or ranged), body carrying, vehicle type and speed, hacking (scanner or quickhack menu), braindance and playing as Johnny, all with three decimals. A requested FOV equal to the suppressed one is shown only once. Meant mainly for troubleshooting and development.
+- Lock state, lock owners, the current FOV, the requested FOV and the suppressed FOV (what the game would show without the lock), optionally each with its internal value, plus all active situations in order of priority, scene tier, workspot state, the weight of the FPP camera override that some scenes leave behind, drawn weapon (melee or ranged), body carrying phase, vehicle type and speed and hacking (scanner or quickhack menu), all FOV values with three decimals. A requested FOV equal to the suppressed one is shown only once. Meant mainly for troubleshooting and development.
 
 ## Usage
 
@@ -70,12 +70,16 @@ Settings > Mods > FOV Sentinel:
 
 ## Translations
 
-All texts live in [`localization/en-us.json`](localization/en-us.json). To translate:
+The texts follow the game language. Each language has its own file in [`localization/`](localization/). Missing texts fall back to English, and languages without a file show English.
 
-1. Copy `en-us.json` and name the copy after a game language, e.g. `de-de.json`.
-2. Translate the texts and keep the keys. Keep `{fov}` as it is, it is replaced by the FOV value.
-3. Build the archive as described in [Building](#building) and test it in game. Missing keys fall back to English, languages without a file show English.
-4. Send the file as a pull request or issue.
+| Language | File | Translated by |
+| --- | --- | --- | --- |
+| English | `en-us` | Author |
+| German | `de-de` | Author |
+
+**Contributing**
+
+Every translation can be improved, and new languages are welcome. Copy [`localization/en-us.json`](localization/en-us.json), name the copy after a game language, translate the texts and keep the keys. Keep `{fov}` as it is, it is replaced by the FOV value. You can test it in game after building the archive as described in [Building](#building). Feel free to send me the file or open a pull request.
 
 Game languages: `ar-ar`, `cz-cz`, `de-de`, `en-us`, `es-es`, `es-mx`, `fr-fr`, `hu-hu`, `it-it`, `jp-jp`, `kr-kr`, `pl-pl`, `pt-br`, `ru-ru`, `th-th`, `tr-tr`, `ua-ua`, `zh-cn`, `zh-tw`.
 
