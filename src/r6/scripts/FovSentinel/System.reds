@@ -556,18 +556,21 @@ public class FovSentinelSystem extends ScriptableSystem {
 		let inVehicle = VehicleComponent.IsMountedToVehicle(game, player);
 		let onFoot = !inVehicle && !inScene && !this.IsInWorkspot(player);
 
-		this.RunSceneAutomation(inScene);
+		this.RunSceneAutomation(player, inScene);
 		this.RunViewAutomation(player, inScene);
 		this.RunSituationAutomation(player);
 		this.RunOnFootAutomation(onFoot);
 		this.ApplyChangedAutomation(inScene, onFoot);
 	}
 
-	private func RunSceneAutomation(inScene: Bool) -> Void {
+	private func RunSceneAutomation(player: ref<PlayerPuppet>, inScene: Bool) -> Void {
 		let config = this.m_config;
 		if NotEquals(inScene, this.m_wasInScene) {
 			this.m_wasInScene = inScene;
-			if inScene && config.autoLockInScenes && !this.m_owner.HoldsLock() {
+			if inScene && config.autoLockInScenes && this.m_situationLocked {
+				this.m_situationLocked = false;
+				this.m_sceneLocked = true;
+			} else if inScene && config.autoLockInScenes && !this.m_owner.HoldsLock() {
 				this.m_sceneLocked = this.m_afterViewTicks > 0 ? this.LockFaded() : this.Lock();
 				this.m_afterViewTicks = 0;
 			} else if !inScene {
@@ -586,7 +589,11 @@ public class FovSentinelSystem extends ScriptableSystem {
 					}
 				} else if this.m_sceneLocked {
 					this.m_sceneLocked = false;
-					this.Unlock();
+					if this.IsSituationLockWanted(player) {
+						this.m_situationLocked = true;
+					} else {
+						this.Unlock();
+					}
 				}
 			}
 		}
