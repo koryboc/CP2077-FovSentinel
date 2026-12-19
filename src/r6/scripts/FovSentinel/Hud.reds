@@ -46,7 +46,6 @@ public class FovSentinelHudState {
 	}
 }
 
-// WIP: layout is scaled from 3840x2160 and only matches the vanilla HUD on 16:9.
 public class FovSentinelHud {
 	private let m_window: wref<inkCompoundWidget>;
 	private let m_config: ref<FovSentinelConfig>;
