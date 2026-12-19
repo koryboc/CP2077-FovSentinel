@@ -360,6 +360,20 @@ public class FovSentinelConfig {
 	@runtimeProperty("ModSettings.mod", "FovSentinel-Mod")
 	@runtimeProperty("ModSettings.category", "FovSentinel-Category-HideWidget")
 	@runtimeProperty("ModSettings.category.order", "5")
+	@runtimeProperty("ModSettings.displayName", "FovSentinel-Setting-hideInBraindancePlayback")
+	@runtimeProperty("ModSettings.description", "FovSentinel-Setting-hideInBraindancePlayback-Description")
+	public let hideInBraindancePlayback: Bool = true;
+
+	@runtimeProperty("ModSettings.mod", "FovSentinel-Mod")
+	@runtimeProperty("ModSettings.category", "FovSentinel-Category-HideWidget")
+	@runtimeProperty("ModSettings.category.order", "5")
+	@runtimeProperty("ModSettings.displayName", "FovSentinel-Setting-hideInBraindanceEditing")
+	@runtimeProperty("ModSettings.description", "FovSentinel-Setting-hideInBraindanceEditing-Description")
+	public let hideInBraindanceEditing: Bool = true;
+
+	@runtimeProperty("ModSettings.mod", "FovSentinel-Mod")
+	@runtimeProperty("ModSettings.category", "FovSentinel-Category-HideWidget")
+	@runtimeProperty("ModSettings.category.order", "5")
 	@runtimeProperty("ModSettings.displayName", "FovSentinel-Setting-hideAtMirrors")
 	@runtimeProperty("ModSettings.description", "FovSentinel-Setting-hideAtMirrors-Description")
 	public let hideAtMirrors: Bool = true;
@@ -475,6 +489,20 @@ public class FovSentinelConfig {
 	@runtimeProperty("ModSettings.displayName", "FovSentinel-Setting-resetSceneOverride")
 	@runtimeProperty("ModSettings.description", "FovSentinel-Setting-resetSceneOverride-Description")
 	public let resetSceneOverride: Bool = true;
+
+	@runtimeProperty("ModSettings.mod", "FovSentinel-Mod")
+	@runtimeProperty("ModSettings.category", "FovSentinel-Category-Automation")
+	@runtimeProperty("ModSettings.category.order", "6")
+	@runtimeProperty("ModSettings.displayName", "FovSentinel-Setting-autoLockInBraindancePlayback")
+	@runtimeProperty("ModSettings.description", "FovSentinel-Setting-autoLockInBraindancePlayback-Description")
+	public let autoLockInBraindancePlayback: Bool = true;
+
+	@runtimeProperty("ModSettings.mod", "FovSentinel-Mod")
+	@runtimeProperty("ModSettings.category", "FovSentinel-Category-Automation")
+	@runtimeProperty("ModSettings.category.order", "6")
+	@runtimeProperty("ModSettings.displayName", "FovSentinel-Setting-autoLockInBraindanceEditing")
+	@runtimeProperty("ModSettings.description", "FovSentinel-Setting-autoLockInBraindanceEditing-Description")
+	public let autoLockInBraindanceEditing: Bool = true;
 
 	@runtimeProperty("ModSettings.mod", "FovSentinel-Mod")
 	@runtimeProperty("ModSettings.category", "FovSentinel-Category-Automation")

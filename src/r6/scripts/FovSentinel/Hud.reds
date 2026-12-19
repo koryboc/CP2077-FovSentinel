@@ -24,6 +24,7 @@ public class FovSentinelHudState {
 	public let vehicleSpeed: Float;
 	public let hacking: CName;
 	public let inBraindance: Bool;
+	public let braindancePlayback: Bool;
 	public let asJohnny: Bool;
 
 	public func HasFov() -> Bool = this.internalFov > 0.0;

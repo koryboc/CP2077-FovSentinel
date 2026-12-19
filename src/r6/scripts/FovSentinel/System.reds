@@ -37,6 +37,7 @@ public class FovSentinelSystem extends ScriptableSystem {
 	private let m_owner: ref<FovControlOwner>;
 	private let m_fppCam: ref<FovControlCamera>;
 	private let m_tppCam: ref<FovControlCamera>;
+	private let m_braindanceCam: ref<FovControlCamera>;
 	private let m_config: ref<FovSentinelConfig>;
 	private let m_automationConfig: ref<FovSentinelConfig>;
 	private let m_hud: ref<FovSentinelHud>;
@@ -57,6 +58,9 @@ public class FovSentinelSystem extends ScriptableSystem {
 	private let m_menuListener: ref<CallbackHandle>;
 	private let m_photoModeListener: ref<CallbackHandle>;
 	private let m_braindanceListener: ref<CallbackHandle>;
+	private let m_braindanceHandled: Bool;
+	private let m_wasBraindancePlayback: Bool;
+	private let m_wasBraindanceWanted: Bool;
 	private let m_wasOnFoot: Bool;
 	private let m_wasInScene: Bool;
 	private let m_sceneLocked: Bool;
@@ -100,6 +104,7 @@ public class FovSentinelSystem extends ScriptableSystem {
 		this.m_owner = FovControl.Init("FovSentinel");
 		this.m_fppCam = this.m_owner.FPP();
 		this.m_tppCam = this.m_owner.TPP();
+		this.m_braindanceCam = this.m_owner.BD();
 
 		FTLog("[FovSentinel] " + GetLocalizedTextByKey(n"FovSentinel-Log-ModuleInit"));
 	}
@@ -160,6 +165,7 @@ public class FovSentinelSystem extends ScriptableSystem {
 		this.m_inMenu = false;
 		this.m_inPhotoMode = false;
 		this.m_inBraindance = this.IsInBraindance();
+		this.m_braindanceHandled = false;
 		this.m_suspended = false;
 		this.ResetAutomation();
 		this.m_running = true;
@@ -254,14 +260,19 @@ public class FovSentinelSystem extends ScriptableSystem {
 
 	protected cb func OnBraindanceChanged(active: Bool) -> Bool {
 		this.m_inBraindance = active;
-		if !active {
-			this.m_wasOnFoot = false;
+		if !this.m_enabled {
+			return false;
 		}
-		this.UpdateSuspension();
+		if active {
+			this.StopFade(false);
+		} else {
+			this.HandBackBraindanceLock();
+		}
+		this.m_braindanceHandled = false;
 		return false;
 	}
 
-	private func ShouldSuspend() -> Bool = this.m_inMenu || this.m_inPhotoMode || this.m_inBraindance;
+	private func ShouldSuspend() -> Bool = this.m_inMenu || this.m_inPhotoMode;
 
 	private func UpdateSuspension() -> Void {
 		if !this.m_enabled {
@@ -292,6 +303,9 @@ public class FovSentinelSystem extends ScriptableSystem {
 	public func GetCam() -> ref<FovControlCamera> {
 		if !this.m_enabled {
 			return null;
+		}
+		if this.m_inBraindance && IsDefined(this.m_braindanceCam) && IsDefined(this.m_braindanceCam.GetComponent()) {
+			return this.m_braindanceCam;
 		}
 		if IsDefined(this.m_tppCam) && this.IsTPP() && IsDefined(this.m_tppCam.GetComponent()) {
 			return this.m_tppCam;
@@ -507,7 +521,11 @@ public class FovSentinelSystem extends ScriptableSystem {
 			return;
 		}
 		if this.RunStartup() && !this.ShouldSuspend() {
-			this.RunAutomation();
+			if this.m_inBraindance {
+				this.RunBraindanceAutomation();
+			} else {
+				this.RunAutomation();
+			}
 		}
 		this.UpdateHud();
 		this.ScheduleTick();
@@ -561,6 +579,33 @@ public class FovSentinelSystem extends ScriptableSystem {
 		this.RunSituationAutomation(player);
 		this.RunOnFootAutomation(onFoot);
 		this.ApplyChangedAutomation(inScene, onFoot);
+	}
+
+	private func RunBraindanceAutomation() -> Void {
+		let playback = this.IsBraindancePlayback();
+		let wanted = playback ? this.m_config.autoLockInBraindancePlayback : this.m_config.autoLockInBraindanceEditing;
+		if this.m_braindanceHandled && Equals(playback, this.m_wasBraindancePlayback) && Equals(wanted, this.m_wasBraindanceWanted) {
+			return;
+		}
+
+		this.m_braindanceHandled = true;
+		this.m_wasBraindancePlayback = playback;
+		this.m_wasBraindanceWanted = wanted;
+		if wanted {
+			this.Lock();
+		} else {
+			this.Unlock();
+		}
+	}
+
+	private func HandBackBraindanceLock() -> Void {
+		let held = this.m_owner.HoldsLock();
+		this.ResetAutomation();
+		this.m_viewHandled = false;
+		this.m_wasInScene = false;
+		this.m_wasOnFoot = false;
+		this.m_situationLocked = held;
+		this.m_wasLockWanted = held;
 	}
 
 	private func RunSceneAutomation(player: ref<PlayerPuppet>, inScene: Bool) -> Void {
@@ -912,9 +957,18 @@ public class FovSentinelSystem extends ScriptableSystem {
 		return n"";
 	}
 
+	private func GetBraindanceBoard() -> ref<IBlackboard> {
+		return GameInstance.GetBlackboardSystem(this.GetGameInstance()).Get(GetAllBlackboardDefs().Braindance);
+	}
+
 	private func IsInBraindance() -> Bool {
-		let braindance = GameInstance.GetBlackboardSystem(this.GetGameInstance()).Get(GetAllBlackboardDefs().Braindance);
+		let braindance = this.GetBraindanceBoard();
 		return IsDefined(braindance) && braindance.GetBool(GetAllBlackboardDefs().Braindance.IsActive);
+	}
+
+	private func IsBraindancePlayback() -> Bool {
+		let braindance = this.GetBraindanceBoard();
+		return this.IsInBraindance() && braindance.GetBool(GetAllBlackboardDefs().Braindance.IsFPP);
 	}
 
 	private func GetSituationKeys(state: ref<FovSentinelHudState>) -> array<CName> {
@@ -935,9 +989,9 @@ public class FovSentinelSystem extends ScriptableSystem {
 			ArrayPush(keys, n"FovSentinel-Situation-Screen");
 		}
 		if state.inBraindance {
-			ArrayPush(keys, n"FovSentinel-Situation-Braindance");
+			ArrayPush(keys, state.braindancePlayback ? n"FovSentinel-Situation-BraindancePlayback" : n"FovSentinel-Situation-BraindanceEditing");
 		}
-		if state.inScene {
+		if state.inScene && !state.inBraindance {
 			ArrayPush(keys, n"FovSentinel-Situation-Scene");
 		}
 		if state.asJohnny {
@@ -959,6 +1013,9 @@ public class FovSentinelSystem extends ScriptableSystem {
 		}
 		if state.inCombat {
 			ArrayPush(keys, n"FovSentinel-Situation-Combat");
+		}
+		if state.inBraindance {
+			return keys;
 		}
 		if IsNameValid(state.vehicle) {
 			let tpp = this.IsTPP();
@@ -982,7 +1039,8 @@ public class FovSentinelSystem extends ScriptableSystem {
 
 		let config = this.m_config;
 		return this.HidesWidgetIn(config.hideInScenes, state, n"FovSentinel-Situation-Scene")
-			|| this.HidesWidgetIn(config.hideInScenes, state, n"FovSentinel-Situation-Braindance")
+			|| this.HidesWidgetIn(config.hideInBraindancePlayback, state, n"FovSentinel-Situation-BraindancePlayback")
+			|| this.HidesWidgetIn(config.hideInBraindanceEditing, state, n"FovSentinel-Situation-BraindanceEditing")
 			|| this.HidesWidgetIn(config.hideAtMirrors, state, n"FovSentinel-Situation-Mirror")
 			|| this.HidesWidgetIn(config.hideAtScreens, state, n"FovSentinel-Situation-Screen")
 			|| this.HidesWidgetIn(config.hideOnFoot, state, n"FovSentinel-Situation-OnFoot")
@@ -1037,6 +1095,7 @@ public class FovSentinelSystem extends ScriptableSystem {
 			state.carrying = this.GetCarryingKey(player);
 			state.hacking = this.GetHackingKey(player);
 			state.inBraindance = this.IsInBraindance();
+			state.braindancePlayback = this.IsBraindancePlayback();
 			state.asJohnny = player.IsJohnnyReplacer();
 			let vehicle = player.GetMountedVehicle();
 			if IsDefined(vehicle) {
