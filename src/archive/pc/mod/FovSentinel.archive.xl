@@ -1,3 +1,4 @@
 localization:
   onscreens:
+    de-de: fovsentinel\localization\de-de.json
     en-us: fovsentinel\localization\en-us.json
