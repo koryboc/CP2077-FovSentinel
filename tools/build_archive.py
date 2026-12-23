@@ -2,11 +2,11 @@
 # Builds src/archive/pc/mod/FovSentinel.archive with one antialiased padlock atlas per style and the texts of
 # localization/*.json, plus FovSentinel.archive.xl that registers those texts with ArchiveXL.
 # Usage: build_archive.py [WolvenKit] where WolvenKit is the WolvenKit console folder, WolvenKit.CLI, WolvenKit.CLI.exe
-# or WolvenKit.CLI.dll; without it the WOLVENKIT_CLI environment variable is used. See README.md, section Building.
+# or WolvenKit.CLI.dll. Without it the WOLVENKIT_CLI environment variable is used. See README.md, section Building.
 # Requires Pillow. WolvenKit's own texture import needs DirectXTex, which is missing on Linux,
 # so the textures are written uncompressed and only converted from JSON.
-# Every part exists in many pixel heights and Hud.reds draws the one matching the on-screen size 1:1;
-# keep SIZES in sync with FovSentinelPadlockSize and STYLES in sync with FovSentinelPadlockStyle.
+# Every part exists in many pixel heights and Hud.reds draws the one matching the on-screen size 1:1.
+# Keep SIZES in sync with FovSentinelPadlockSize and STYLES in sync with FovSentinelPadlockStyle.
 # The game did not load a 1024x1024 uncompressed texture while 1024x256 works, so each style gets its own texture.
 
 import argparse
@@ -28,7 +28,7 @@ DEPOT_DIR = "fovsentinel"
 # ArchiveXL shows en-us for every language without its own file.
 FALLBACK_LANGUAGE = "en-us"
 
-# Design units match Hud.reds: padlock canvas 88 x 118, body 54..118, default stroke 6.
+# Design units match Hud.reds with a padlock canvas of 88 x 118, the body at 54..118 and a default stroke of 6.
 DESIGN_W, DESIGN_H = 88.0, 118.0
 SIZES = [16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40, 44, 48, 52, 56, 60, 64, 72, 80, 88, 96, 104, 112, 120, 128]
 TEX_W, TEX_H = 1024, 256
@@ -72,8 +72,8 @@ def shape(size, box, radius=0, chamfer=None, corners=None) -> Image.Image:
     return img
 
 
-# Returns color coverage and alpha. Geometry snaps to whole output pixels per height so straight edges stay crisp;
-# the body fill is premultiplied black, so ink needs no separate rectangle behind the image.
+# Returns color coverage and alpha. Geometry snaps to whole output pixels per height so straight edges stay crisp.
+# The body fill is premultiplied black, so ink needs no separate rectangle behind the image.
 def draw_style(spec: dict, locked: bool, height: int) -> tuple[Image.Image, Image.Image]:
     S = SUPERSAMPLE
     k = height / DESIGN_H
@@ -94,7 +94,7 @@ def draw_style(spec: dict, locked: bool, height: int) -> tuple[Image.Image, Imag
         outer = shape(size, box, radius, chamfer, corners)
         return ImageChops.subtract(outer, shape(size, inner, max(0, radius - s), inner_chamfer, corners)), outer
 
-    # A closed shackle sits 14 units lower and reaches into the body outline; an open one keeps its right leg short.
+    # A closed shackle sits 14 units lower and reaches into the body outline. An open one keeps its right leg short.
     top = 14 if locked else 0
     x0, x1 = p(18), p(70)
     body_top = p(54)
@@ -136,7 +136,7 @@ def draw_style(spec: dict, locked: bool, height: int) -> tuple[Image.Image, Imag
 
 
 def build_texture(spec: dict) -> tuple[Image.Image, list[dict]]:
-    # Shelf packing, largest sizes first; each part keeps a transparent border against bilinear bleeding.
+    # Shelf packing with the largest sizes first. Each part keeps a transparent border against bilinear bleeding.
     placed = []
     x, y, shelf = PADDING, PADDING, 0
     for height in sorted(SIZES, reverse=True):
@@ -162,7 +162,7 @@ def build_texture(spec: dict) -> tuple[Image.Image, list[dict]]:
             "clippingRectInUVCoords": {"$type": "RectF", "Bottom": (py + c.height) / TEX_H, "Left": px / TEX_W, "Right": (px + c.width) / TEX_W, "Top": py / TEX_H},
             "partName": {"$type": "CName", "$storage": "string", "$value": name},
         })
-    # ink blends textures as premultiplied alpha; white color in transparent pixels showed as a glowing square.
+    # ink blends textures as premultiplied alpha. White color in transparent pixels showed as a glowing square.
     return Image.merge("RGBA", (rgb, rgb, rgb, alpha)), mappers
 
 
@@ -173,7 +173,7 @@ def cr2w(root: dict, build_version: int) -> dict:
     }
 
 
-# No mipchain: ink samples UI textures 1:1 here, and downscaled atlas parts looked unacceptable at Full HD.
+# There is no mipchain because ink samples UI textures 1:1 here and downscaled atlas parts looked unacceptable at Full HD.
 def texture_json(texture: Image.Image) -> dict:
     data = texture.tobytes()
     root = {
@@ -329,16 +329,16 @@ def localization_json(texts: dict[str, str]) -> dict:
 
 def localization_xl(languages: list[str]) -> str:
     lines = ["localization:", "  onscreens:"]
-    for language in languages:
+    for language in sorted(languages, key=lambda name: (name != FALLBACK_LANGUAGE, name)):
         lines.append(f"    {language}: {DEPOT_DIR}\\localization\\{language}.json")
     return "\n".join(lines) + "\n"
 
 
-# Returns the command that starts the WolvenKit console; a .dll runs through the dotnet host.
+# Returns the command that starts the WolvenKit console. A .dll runs through the dotnet host.
 def find_wolvenkit(given: str | None) -> list[str]:
     value = given or os.environ.get("WOLVENKIT_CLI")
     if not value:
-        sys.exit("WolvenKit console not given: pass its folder or executable, or set WOLVENKIT_CLI (see README.md, Building)")
+        sys.exit("WolvenKit console not given. Pass its folder or executable or set WOLVENKIT_CLI, see README.md, section Building.")
     path = Path(value).expanduser().resolve()
     if path.is_dir():
         names = ["WolvenKit.CLI.exe", "WolvenKit.CLI.dll"] if os.name == "nt" else ["WolvenKit.CLI", "WolvenKit.CLI.dll"]
@@ -354,17 +354,17 @@ def find_wolvenkit(given: str | None) -> list[str]:
             sys.exit("WolvenKit.CLI.dll needs the dotnet command of the .NET runtime")
         return [dotnet, str(path)]
     if os.name != "nt" and not os.access(path, os.X_OK):
-        sys.exit(f"{path} is not executable, run: chmod +x \"{path}\"")
+        sys.exit(f"{path} is not executable, make it executable with chmod +x \"{path}\"")
     return [str(path)]
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Builds the FOV Sentinel archive, its ArchiveXL file and the padlock overview.")
-    parser.add_argument("wolvenkit", nargs="?", help="WolvenKit console folder or WolvenKit.CLI(.exe/.dll); default: WOLVENKIT_CLI")
+    parser.add_argument("wolvenkit", nargs="?", help="WolvenKit console folder or WolvenKit.CLI(.exe/.dll), defaults to WOLVENKIT_CLI")
     args = parser.parse_args()
 
     if tuple(int(part) for part in PIL.__version__.split(".")[:2]) < (10, 1):
-        sys.exit(f"Pillow 10.1 or newer is needed, found {PIL.__version__}: python3 -m pip install --upgrade pillow")
+        sys.exit(f"Pillow 10.1 or newer is needed, found {PIL.__version__}. Update it with python3 -m pip install --upgrade pillow")
     cli = find_wolvenkit(args.wolvenkit)
     cwd = Path(cli[-1]).parent
     repo = Path(__file__).resolve().parent.parent
@@ -380,7 +380,7 @@ def main() -> None:
         for name, spec in STYLES.items():
             texture, mappers = build_texture(spec)
             # The engine places the first data row at the bottom of the image while atlas UVs count from the top,
-            # so the rows are stored flipped; confirmed in game and by the vanilla ico_lock placement.
+            # so the rows are stored flipped. This was confirmed in game and by the vanilla ico_lock placement.
             jsons[f"padlock_{name}.xbm.json"] = texture_json(texture.transpose(Image.Transpose.FLIP_TOP_BOTTOM))
             jsons[f"padlock_{name}.inkatlas.json"] = atlas_json(mappers, f"{DEPOT_DIR}\\padlock_{name}.xbm")
         for language, texts in languages.items():
